@@ -29,6 +29,7 @@ const KEY_NAMES = {
   KeyK: "K"
 };
 const CLOSING_SOON_SECONDS = 30;
+const WIND_WARNING_SECONDS = 2;
 const MAP = [
   "#####################", "#U=K=E=M==#=B=B=B===#", "#T........#.........#", "#T........#.P..P..P.#",
   "#=........#.........#", "#S.................D#", "#S........@........D#", "#S.................D#",
@@ -58,7 +59,7 @@ const INGREDIENTS = {
   gingerbread: "Gingerbread",
   peppermint: "Peppermint",
   whip: "Whip",
-  eggnog: "Eggnog",
+  eggnog: "Eggnog base",
   cinnamon: "Cinnamon"
 };
 const TIMINGS = {
@@ -111,7 +112,7 @@ const DAYS = [
   ],
   [
     "Eight Maids a-Milking", 120, 12, 16, 55, [150, 230, 305],
-    "Bring jugs from the tree shop to refill the café after three uses."
+    "The eggnog tap and milk steamer each need a jug from the nursery after three uses."
   ],
   [
     "Nine Ladies Dancing", 150, 11, 15, 55, [195, 300, 395],
@@ -123,7 +124,7 @@ const DAYS = [
   ],
   [
     "Eleven Pipers Piping", 150, 10, 14, 50, [220, 335, 440],
-    "A pipe whistle and drifting leaves warn of each gust."
+    "The pipers whistle just before each gust."
   ],
   [
     "Twelve Drummers Drumming", 180, 9, 12, 45, [300, 450, 600],

@@ -127,6 +127,11 @@ function mug(c, steps = []) {
   if (steps.includes("whip"))
     path(c, "M28 37 Q21 29 38 27 Q33 21 46 18 Q54 16 51 11 Q65 18 59 24 Q77 35 65 39Z", CREAM);
   if (last === "cinnamon") {
+    if (nog) {
+      // A full stick stays legible even on a small combo ticket.
+      path(c, "M54 37 L70 6 L80 11 L64 40Z", "#bb6837", INK, 3);
+      line(c, 61, 33, 72, 12, "#f2b36e", 2.5);
+    }
     for (const [x, y] of [[36, 33], [48, 36], [53, 28], [58, 33], [43, 29]])
       blob(c, x, y, 1.8, 1.4, "#996440", null)
   }

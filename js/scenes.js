@@ -551,7 +551,9 @@ function recipeGuide(recipe, day) {
                                                 "Set cup down. Grab it after the ding.";
       steps.push(["eq" + ingredient, STATIONS[ingredient].name, action]);
     } else {
-      steps.push(["top" + ingredient, INGREDIENTS[ingredient], "With cup in hand, tap to add."]);
+      const action = ingredient === "cinnamon" ? "Tap at the bottom counter to finish the drink." :
+                                                "With cup in hand, tap to add.";
+      steps.push(["top" + ingredient, INGREDIENTS[ingredient], action]);
     }
   }
   steps.push(["cup" + recipe.steps.join("-"), "Serve window",
@@ -576,11 +578,21 @@ function treeGuide(day) {
     ]);
   return ""
 }
+function windGuide() {
+  return `<section class="wind-guide">
+    <h2>Wind pushes both elves</h2>
+    <div>
+      <canvas class="illustration" width="426" height="40">Wind right in ${WIND_WARNING_SECONDS}s</canvas>
+      <canvas class="illustration" width="426" height="40">Pushing right!</canvas>
+    </div>
+    Watch the countdown above each shop. When the signs turn blue, the wind pushes you in the direction of the arrows. Walk against them to resist.
+  </section>`
+}
 scenes.intro = {
   enter() {
     const d = DAYS[dayNumber - 1];
     const recipe = d.drinks.map(id => DRINKS[id]).find(r => r.day === d.day);
-    const guides = (recipe ? recipeGuide(recipe, d) : "") + treeGuide(d);
+    const guides = (recipe ? recipeGuide(recipe, d) : "") + treeGuide(d) + (d.wind ? windGuide() : "");
     music(d.music);
     card(
         d.title,
@@ -592,6 +604,11 @@ scenes.intro = {
             " seconds &nbsp; · &nbsp; " + d.stars[0] + " coins for a star</p>",
         [option("Open the shops", () => go("countdown"), "✦", true, "Press either action key")],
         {className: guides ? "shop-intro" : "wide", back: () => go("menu")});
+    if (d.wind) {
+      const [warning, gust] = ui.querySelectorAll(".wind-guide canvas");
+      windBanner(warning.getContext("2d"), 0, 0, 1, WIND_WARNING_SECONDS);
+      windBanner(gust.getContext("2d"), 0, 0, 1, 0);
+    }
     startReadingHold();
   },
   update() {

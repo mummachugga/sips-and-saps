@@ -128,6 +128,22 @@ function supplyDef(name, item, sound) {
                     reject: () => "Free your hands first"
   }
 }
+function drinkHint(w, item) {
+  if (canAdd(w.day, item, "cinnamon"))
+    return "Add cinnamon at the bottom counter";
+  if (!drinkId(item))
+    return "Unfinished drink · R for recipes";
+  if (w.orders.matchingTicket("window", item))
+    return "Take it to the café window";
+  if (w.orders.matchingTicket("dock", item))
+    return "Combo · Take it to the sleigh dock";
+  return "No open ticket for this drink";
+}
+function serveHint(s, p) {
+  if (p.held?.kind === "cup" && !s.action(p))
+    return drinkHint(s.world, p.held);
+  return s.type === "window" ? "Serve a drink" : "Deliver to the sleigh";
+}
 const STATIONS = {
   counter: counterDef,
   pass: {...counterDef, name: "The Pass"},
@@ -151,21 +167,22 @@ const STATIONS = {
   },
   window: {
     name: "Serve window",
-    action: (s, p) => p.held?.kind === "cup" && "Serve",
+    action: (s, p) => s.world.orders.matchingTicket(s.type, p.held) && "Serve",
     grab: (s, p) => s.world.orders?.deliver("window", p),
-    hint: () => "Serve a drink"
+    hint: serveHint
   },
   dock: {
     name: "Sleigh dock",
-    action: (s, p) => ["tree", "cup"].includes(p.held?.kind) && "Deliver",
+    action: (s, p) => s.world.orders.matchingTicket(s.type, p.held) && "Deliver",
     grab: (s, p) => s.world.orders?.deliver("dock", p),
-    hint: () => "Deliver to the sleigh"
+    hint: serveHint
   },
   topping: {
     label: s => INGREDIENTS[s.arg],
     action: (s, p) => canAdd(s.world.day, p.held, s.arg) && "Add",
     grab: () => false,
-    hint: s => "Add " + INGREDIENTS[s.arg],
+    hint: (s, p) => s.arg === "cinnamon" && drinkId(p.held) ? drinkHint(s.world, p.held) :
+        "Add " + INGREDIENTS[s.arg],
     work(s, p, dt, edge) {
       if (!canAdd(s.world.day, p.held, s.arg))
         return false;
@@ -235,10 +252,17 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
       if (type !== "espresso" && s.state === "brewing")
         brew(s, dt)
     },
-    hint: s => s.state === "ready" ? "Pick up cup" :
-        s.state === "brewing"      ? (type === "espresso" ? "Hold to grind" : "Brewing…") :
-        usesMilk(s) && !s.milk     ? "Bring a milk jug" :
-                                     "Place a cup"
+    hint(s, p) {
+      if (type === "eggnog" && p.held?.steps?.[0] === "eggnog")
+        return drinkHint(s.world, p.held);
+      if (s.state === "ready")
+        return type === "eggnog" ? "Pick up, then add cinnamon" : "Pick up cup";
+      if (s.state === "brewing")
+        return type === "espresso" ? "Hold to grind" : "Brewing…";
+      if (usesMilk(s) && !s.milk)
+        return "Bring a milk jug";
+      return type === "eggnog" ? "Eggnog tap · Place an empty cup" : "Place a cup";
+    }
   };
 }
 function harvestTree(s, p) {

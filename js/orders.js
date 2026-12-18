@@ -96,15 +96,21 @@ class TicketManager {
       this.schedule();
     }
   }
+  matchingTicket(where, item) {
+    if (!item)
+      return;
+    const drink = drinkId(item);
+    return this.rail.find(t => {
+      if (where !== (t.kind === "drink" ? "window" : "dock"))
+        return false;
+      if (item.kind === "cup")
+        return drink && !t.gotDrink && t.drink === drink;
+      return item.kind === "tree" && !t.gotTree && t.tree === item.color && t.ornament === item.ornament;
+    });
+  }
   deliver(where, p) {
     const item = p.held, isDrink = item?.kind === "cup";
-    if (!item)
-      return false;
-    const match = this.rail.find(
-        t => (t.kind === "drink" ? where === "window" : where === "dock") &&
-            (isDrink ? t.drink && !t.gotDrink && t.drink === drinkId(item) :
-                       item.kind === "tree" && !t.gotTree && t.tree === item.color &&
-                     t.ornament === item.ornament));
+    const match = this.matchingTicket(where, item);
     if (!match)
       return false;
     if (isDrink)

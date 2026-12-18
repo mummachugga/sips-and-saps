@@ -303,6 +303,54 @@ function bubble(c, x, y, text, color = PINE) {
   box(c, x - w / 2, y - 15, w, 30, 12, "#fff5df", color, 2);
   label(c, text, x, y, 20, color, "center", "bold");
 }
+function windArrows(c, x, y, sign, blowing) {
+  local(c, x, y, 1, g => {
+    g.scale(sign, 1);
+    const arrows = "M-12 -8 L-4 0 L-12 8 M0 -8 L8 0 L0 8";
+    path(g, arrows, null, blowing ? "#134256" : "#68360e", 9);
+    path(g, arrows, null, blowing ? "#d9ffff" : "#ffdb69", 4);
+  });
+}
+function windBanner(c, x, y, sign, seconds) {
+  const blowing = seconds <= 0, dark = blowing ? "#134256" : "#68360e";
+  const light = blowing ? "#d9ffff" : "#ffdb69";
+  const direction = sign > 0 ? "RIGHT" : "LEFT";
+  const message = blowing ? "PUSHING " + direction + "!" :
+      "WIND " + direction + " IN " + Math.ceil(seconds) + "s";
+  box(c, x + 1, y + 1, 424, 38, 6, blowing ? "#17627a" : light, dark, 2);
+  box(c, x + 4, y + 4, 418, 32, 4, null, blowing ? "#86d8e2" : "#bc762d", 1);
+  for (const offset of [39, 387])
+    windArrows(c, x + offset, y + 20, sign, blowing);
+  label(c, message, x + 213, y + 21, 26, blowing ? light : dark, "center", "bold");
+}
+function drawWind(c, w) {
+  const sign = w.windSign, reduced = Save.data.settings.reduceMotion;
+  for (const x of [48, 535])
+    windBanner(c, x, TOP + 3, sign, w.windAt - w.elapsed);
+  if (!w.blowing)
+    return;
+
+  // Draw behind the elves and worktops, with the curls leading the gust.
+  c.save();
+  c.beginPath();
+  c.rect(48, TOP + 96, 912, 384);
+  c.clip();
+  c.translate(sign > 0 ? 0 : 1008, TOP);
+  c.scale(sign, 1);
+  const age = reduced ? 0 : w.elapsed - w.windAt;
+  c.fillStyle = "#76cbe83d";
+  c.fillRect(0, 96, 1008, 384);
+  for (let i = 0; i < 16; i++) {
+    const x = (i * 347 + age * (740 + i % 3 * 120)) % 1170 - 80;
+    local(c, x, 109 + i * 24, .8 + i % 3 * .16, g => {
+      const trail = "M-72 0 H48 a10 10 0 1 0 -10 -10 M-38 8 H16 a7 7 0 1 1 -7 7 M-23 -8 H27";
+      path(g, trail, null, "#2a778993", 5);
+      path(g, trail, null, "#edffff", 2.5);
+      star(g, -55, 9, 4, "#fff", "#4893a6", 4);
+    });
+  }
+  c.restore();
+}
 function ticket(c, t, x, y, width, d, time) {
   const patience = t.left / d.patience;
   const reduced = Save.data.settings.reduceMotion;
@@ -470,7 +518,16 @@ function renderWorld(w) {
   c.fillStyle = "#284c41";
   c.fillRect(0, 0, 1280, 720);
   c.drawImage(w.backdrop, 0, TOP);
+  if (w.windWarned)
+    drawWind(c, w);
   for (const s of w.stations.values()) drawStation(c, s, time);
+  if (Game.hints && w.players.some(p => canAdd(w.day, p.held, "cinnamon"))) {
+    const cinnamon = [...w.stations.values()].find(s => s.arg === "cinnamon");
+    const x = cinnamon.x * TILE, y = TOP + cinnamon.y * TILE;
+    box(c, x + 2, y + 2, 44, 44, 6, null, RED, 3);
+    bubble(c, x + 24, y + 72, "Add cinnamon", RED);
+    path(c, `M${x + 16} ${y + 58} l8 -9 l8 9`, "#fff5df", RED, 2);
+  }
   if (Game.hints && w.day.day === 1 && w.served.length < 3) {
     for (const p of w.players) {
       const at = [...w.stations.values()], pot = at.find(s => s.type === "pot" && s.state !== "empty");
@@ -507,11 +564,14 @@ function renderWorld(w) {
     box(c, x - 11, y + 16, 22 * clamp(t.left / w.day.patience, .01, 1), 3, 1,
         t.left < w.day.patience * .25 ? RED : PINE, null)
   }
+  if (w.windWarned) {
+    const offset = w.blowing ? 34 : 42;
+    for (const p of w.players)
+      windArrows(c, p.x * TILE - w.windSign * offset, TOP + p.y * TILE - 8, w.windSign, w.blowing);
+  }
   for (const p of [...w.players].sort((a, b) => a.y - b.y)) drawPlayer(c, p, w, time);
   if (Math.abs(counts[0] - counts[1]) >= 3)
     bubble(c, counts[0] > counts[1] ? 217 : 780, TOP + 106, "↓  Help here!");
-  if (w.windWarned)
-    bubble(c, 504, TOP + 118, w.blowing ? "Whoosh!" : "Wind coming " + (w.windSign > 0 ? "→" : "←"));
   for (const p of w.players) {
     const s = w.station(p);
     const action = s?.action(p);

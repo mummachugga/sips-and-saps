@@ -214,7 +214,7 @@ class World {
     this.gust = 0;
     if (this.day.wind) {
       const until = this.windAt - this.elapsed;
-      if (until <= 2 && !this.windWarned) {
+      if (until <= WIND_WARNING_SECONDS && !this.windWarned) {
         this.sound("wind_warn");
         this.windWarned = true
       }
