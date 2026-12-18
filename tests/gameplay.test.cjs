@@ -6,10 +6,10 @@ const {test} = require("node:test");
 const vm = require("node:vm");
 
 // Load the browser scripts in their usual order, without starting the render loop.
-const source = ["config", "core", "world", "stations", "orders"]
+const source = ["config", "core", "world", "stations", "orders", "scenes"]
     .map(name => readFileSync(join(__dirname, "../js", name + ".js"), "utf8")).join("\n");
-const {World, DAYS, input, drinkId, tree} = vm.runInNewContext(
-    source + "\n({World, DAYS, input, drinkId, tree})", {
+const {World, DAYS, input, drinkId, tree, drinkCards, treeCards} = vm.runInNewContext(
+    source + "\n({World, DAYS, input, drinkId, tree, drinkCards, treeCards})", {
       innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {},
       document: {
         addEventListener() {},
@@ -27,6 +27,90 @@ function tap(w, x, y, fx, fy) {
   input.clear();
   return action;
 }
+
+function frames(w, count) {
+  for (let i = 0; i < count; i++) {
+    w.tick(1 / 60);
+    input.flush();
+  }
+}
+
+function hold(w, count) {
+  input.pressed.add("KeyF");
+  input.held.add("KeyF");
+  frames(w, count);
+  input.held.clear();
+  input.released.add("KeyF");
+  frames(w, 1);
+}
+
+// Follow the printed ingredients using the actual counters, including the second
+// machine for lattes and mochas. Only espresso requires a sustained press.
+const counters = {
+  Cocoa: [3, 2, 0, -1], Espresso: [5, 2, 0, -1], "Steamed milk": [7, 2, 0, -1],
+  "Eggnog base": [9, 2, 0, -1], Marshmallow: [2, 2, -1, 0], Gingerbread: [2, 3, -1, 0],
+  Peppermint: [2, 9, 0, 1], Whip: [3, 9, 0, 1], Cinnamon: [5, 9, 0, 1]
+};
+test("Every café card can be made in the printed order on each day it appears", () => {
+  for (const day of DAYS) {
+    const cards = [...drinkCards(day).matchAll(/<span>([^<]+)<\/span>/g)];
+    assert.equal(cards.length, day.drinks.length);
+    cards.forEach((card, i) => {
+      const w = new World(day), p = w.players[0];
+      const id = day.drinks[i];
+      w.orders.rail[0].drink = id;
+      tap(w, 2, 2, 0, -1);
+      for (const ingredient of card[1].split(" → ")) {
+        const pos = counters[ingredient];
+        const action = tap(w, ...pos);
+        if (action === "Add") continue;
+        assert.equal(action, "Place", ingredient);
+        if (ingredient === "Espresso") hold(w, 150);
+        else frames(w, 180);
+        assert.equal(tap(w, ...pos), "Take");
+      }
+      assert.equal(drinkId(p.held), id);
+      assert.equal(tap(w, 2, 6, -1, 0), "Serve");
+      assert.ok(w.coins > 0);
+    });
+  }
+});
+
+test("Every pictured seed grows the matching tree with either chopping method", () => {
+  for (const day of DAYS) {
+    const cards = treeCards(day);
+    assert.equal(cards.includes("Star orders only"), day.ornaments);
+    for (const [i, color] of day.trees.entries()) {
+      assert.ok(cards.includes('data-sprite="bin' + color + '"'));
+      for (const ornament of day.ornaments ? [false, true] : [false]) {
+        for (const timed of [false, true]) {
+          const w = new World(day), p = w.players[0];
+          Object.assign(w.orders.rail[1], {tree: color, ornament});
+          tap(w, 12 + 2 * i, 2, 0, -1);
+          assert.equal(p.held.color, color);
+          Object.assign(p, {x: 12.5, y: 2.5, fx: 0, fy: 1});
+          hold(w, 180);
+          frames(w, 121);
+          if (timed) {
+            for (let swing = 0; swing < 4; swing++) {
+              hold(w, 3);
+              frames(w, 26);
+            }
+          } else hold(w, 120);
+          assert.equal(p.held.kind, "tree");
+          if (ornament) {
+            assert.ok(!tap(w, 18, 6, 1, 0));
+            Object.assign(p, {x: 14.5, y: 9.5, fx: 0, fy: 1});
+            hold(w, 90);
+            assert.equal(tap(w, 14, 9, 0, 1), "Take");
+          }
+          assert.equal(tap(w, 18, 6, 1, 0), "Deliver");
+          assert.ok(w.coins > 0);
+        }
+      }
+    }
+  }
+});
 
 function pour(w) {
   assert.equal(tap(w, 2, 2, 0, -1), "Take");

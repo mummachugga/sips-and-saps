@@ -536,18 +536,21 @@ scenes.select = {
   },
   render: backgroundScene
 };
+function guideSteps(steps) {
+  return `<ol>${steps.map(([sprite, station, action]) =>
+    `<li>${artTag(sprite, 39)}<div><strong>${station}</strong> ${action}</div></li>`).join("")}</ol>`;
+}
 function shopGuide(kind, heading, title, steps) {
   return `<section class="shop-guide ${kind}-guide">
     <header><span>${heading}</span><h2>${title}</h2></header>
-    <ol>${steps.map(([sprite, station, action]) =>
-        `<li>${artTag(sprite, 39)}<div><strong>${station}</strong> ${action}</div></li>`).join("")}</ol>
+    ${guideSteps(steps)}
   </section>`
 }
 function recipeGuide(recipe, day) {
   const steps = [["eqcups", "Cup stack", "Grab an empty cup."]];
   for (const ingredient of recipe.steps) {
     if (machineSpecs[ingredient]) {
-      const action = ingredient === "espresso" ? "Hold to grind. Tap again to take the cup." :
+      const action = ingredient === "espresso" ? "Hold to grind until the ding. Tap to take the cup." :
                                                 "Set cup down. Grab it after the ding.";
       steps.push(["eq" + ingredient, STATIONS[ingredient].name, action]);
     } else {
@@ -560,14 +563,22 @@ function recipeGuide(recipe, day) {
               day.combos ? "Tap to serve. Take combos to the dock." : "Tap to serve the drink."]);
   return shopGuide("recipe", "Sips · New recipe", recipe.name, steps)
 }
+function treeSteps(day) {
+  const steps = [
+    ["eqpot", "Empty pot", "Press to plant. Keep holding to water."],
+    ["eqaxe", "Chop after the ding", `Hold again or tap ${CHOP_RHYTHM.swings} times as the axe lands.`]
+  ];
+  if (day.ornaments)
+    steps.push(["eqbench", "Star orders only", "Hold at the ornament bench. Tap to take the tree after the ding."]);
+  steps.push(["eqdock", "Sleigh dock", "Tap to deliver the tree."]);
+  return steps;
+}
 function treeGuide(day) {
   const color = day.trees.find(key => TREES[key].day === day.day);
   if (color)
     return shopGuide("tree", "Saps · New tree", TREES[color].name, [
       ["bin" + color, "Seed bin", "Grab the matching seed."],
-      ["eqpot", "Empty pot", "Press to plant. Keep holding to water."],
-      ["eqaxe", "Grown tree", "Hold or tap four times in rhythm to chop."],
-      ["tree" + color + "0", "Sleigh dock", day.ornaments ? "Add a star first if ordered. Tap to deliver." : "Tap to deliver the tree on the ticket."]
+      ...treeSteps(day)
     ]);
   if (day.ornaments && !DAYS[day.day - 2]?.ornaments)
     return shopGuide("tree", "Saps · Ornament bench", "Decorate a tree", [
@@ -810,17 +821,38 @@ scenes.keys = {
   },
   render: dimWorld
 };
+function drinkCards(day) {
+  const steps = new Set(day.drinks.flatMap(id => DRINKS[id].steps));
+  const directions = ["Start with an empty cup."];
+  directions.push(steps.has("espresso") ? "Hold only for espresso." : "Place it on the cocoa kettle.");
+  directions.push("Tap to take the cup after each ding.");
+  if ([...steps].some(step => !machineSpecs[step])) directions.push("Tap to add toppings in order.");
+  const cards = day.drinks.map(id => {
+    const recipe = DRINKS[id];
+    const ingredients = recipe.steps.map(step => INGREDIENTS[step]).join(" → ");
+    return `<div class="recipe">${artTag("cup" + recipe.steps.join("-"), 50)}
+      <div><strong>${recipe.name}</strong><span>${ingredients}</span></div></div>`;
+  });
+  return `<section class="shop-guide">
+    <h2>Café · Serve window</h2>
+    <p>${directions.join(" ")}</p>
+    ${cards.join("")}
+    ${day.milk ? "<p>Milk steamer and eggnog tap · 3 uses per nursery jug.</p>" : ""}
+  </section>`;
+}
+function treeCards(day) {
+  const bins = day.trees.map(color =>
+    `<div>${artTag("bin" + color, 44)}${TREES[color].name}${artTag("tree" + color + "0", 44)}</div>`);
+  return `<section class="shop-guide">
+    <h2>Nursery · Sleigh dock</h2>
+    <p>Take the seed that matches the ticket.</p>
+    <div class="seed-bins">${bins.join("")}</div>
+    ${guideSteps(treeSteps(day))}
+  </section>`;
+}
 scenes.book = {
   enter() {
     const d = Game.world.day;
-    const list = d.drinks
-                     .map(k => {
-                       const r = DRINKS[k];
-                       return "<div class=\"recipe\">" + artTag("cup" + r.steps.join("-"), 54) +
-                           "<div><strong>" + r.name + "</strong><span>" +
-                           r.steps.map(s => INGREDIENTS[s]).join(" → ") + "</span></div></div>"
-                     })
-                     .join("");
     const orders =
         Game.world.orders.rail.filter(t => t.kind === "combo")
             .map(
@@ -828,10 +860,9 @@ scenes.book = {
                     (t.ornament ? "star " : "") + TREES[t.tree].name);
     card(
         "Recipe cards",
-        "<div class=\"recipes\">" + list +
-            "</div><p class=\"book-note\">Trees · Press to plant and keep holding to water. To chop, hold or tap as the axe lands. Four timed swings fell a tree." +
-            (d.ornaments ? " Add a star at the ornament bench when ordered." : "") + "</p>" +
-            (orders.length ? "<p class=\"book-note\">Dock combos · " + orders.join(" / ") + "</p>" : ""),
+        `<div class="recipes">${drinkCards(d)}${treeCards(d)}</div>` +
+            (d.combos ? "<h3>Combos · Take both items to the sleigh dock in either order.</h3>" : "") +
+            (orders.length ? `<div class="combo-list">${orders.map(order => `<div>${order}</div>`).join("")}</div>` : ""),
         [option("Back", () => go(bookFrom))], {className: "book-paper", back: () => go(bookFrom)});
   },
   update() {

@@ -109,12 +109,22 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 .volumes input { width:100%; accent-color:var(--pine) }
 .key-test { display:inline-block; margin:5px; font-size:20px }
 .lit kbd { color:white; background:var(--pine); border-color:var(--gold) }
-.book-paper { width:950px }
-.recipes { display:grid; grid-template-columns:1fr 1fr; gap:9px; text-align:left; margin:20px auto }
-.recipe { display:flex; align-items:center; gap:7px; padding:8px; border:1px solid #c3a87c; border-radius:9px; background:#fff3db }
+.paper.book-paper { width:1120px; padding:18px 26px 22px }
+.book-paper .floret { display:none }
+.book-paper h1 { margin-bottom:10px; font-size:37px }
+.book-paper h3 { font-size:21px }
+.book-paper .actions { margin-top:12px }
+.recipes { display:grid; grid-template-columns:1.08fr 1fr; gap:14px; margin-bottom:10px }
+.recipes p { font-size:18px; line-height:1.2; margin:6px 0 }
+.recipe { display:flex; align-items:center; gap:7px; border-top:1px solid #dcc6a2 }
 .recipe strong,.recipe span { display:block }
-.recipe strong { color:var(--pine); font: bold 23px Georgia,serif }
-.recipe span,.paper p.book-note { font-size:20px }
+.recipe strong { color:var(--pine); font:bold 21px Georgia,serif }
+.recipe span { font-size:19px; line-height:1.2 }
+.seed-bins,.combo-list { display:grid; grid-template-columns:1fr 1fr; gap:5px 10px; font-size:18px }
+.seed-bins { margin:10px 0 14px }
+.seed-bins div,.combo-list div { border-radius:7px; background:#f3e6cc }
+.seed-bins div { display:flex; align-items:center; justify-content:space-between; font-weight:bold }
+.combo-list { margin-top:5px }
 .result-stars { color:#a97627; font-size:57px; letter-spacing:5px }
 .paper p.score { font:bold 34px Georgia,serif }
 .corner-actions { position:absolute; right:41px; bottom:39px; display:flex; align-items:center; gap:14px }
