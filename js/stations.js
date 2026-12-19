@@ -135,13 +135,13 @@ function drinkHint(w, item) {
     return "Unfinished drink · R for recipes";
   if (w.orders.matchingTicket("window", item))
     return "Take it to the café window";
-  if (w.orders.matchingTicket("dock", item))
-    return "Combo · Take it to the sleigh dock";
   return "No open ticket for this drink";
 }
 function serveHint(s, p) {
   if (p.held?.kind === "cup" && !s.action(p))
     return drinkHint(s.world, p.held);
+  if (p.held?.kind === "tree" && s.type === "window")
+    return "Take the tree to the sleigh dock";
   return s.type === "window" ? "Serve a drink" : "Deliver to the sleigh";
 }
 const STATIONS = {
@@ -205,6 +205,11 @@ const machineSpecs = {
 function usesMilk(s) {
   return s.world.day.milk && ["steamedMilk", "eggnog"].includes(s.type)
 }
+function startBrew(s) {
+  if (usesMilk(s))
+    s.milk--;
+  s.start("brewing", TIMINGS[s.type]);
+}
 function brew(s, dt) {
   if (s.advance(dt, machineSpecs[s.type][1], .52)) {
     s.item.steps.push(s.type);
@@ -220,25 +225,29 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
     name,
     action(s, p) {
       if (usesMilk(s) && p.held?.kind === "jug" && s.milk < 3) return "Refill";
+      if (s.state === "waitingForMilk") return !p.held && "Take cup back";
       if (s.state === "ready") return !p.held && "Take";
       if (s.state === "brewing") return type === "espresso" && "Grind";
-      return canAdd(s.world.day, p.held, type) && (!usesMilk(s) || s.milk > 0) && "Place";
+      return canAdd(s.world.day, p.held, type) && "Place";
     },
     grab(s, p) {
       if (usesMilk(s) && p.held?.kind === "jug" && s.milk < 3) {
         p.held = null;
         s.milk = 3;
         s.world.sound("milk_pour");
+        if (s.state === "waitingForMilk")
+          startBrew(s);
         return true
       }
-      if (s.state === "ready")
+      if (s.state === "ready" || s.state === "waitingForMilk")
         return s.take(p);
-      if (s.state !== "empty" || !canAdd(s.world.day, p.held, s.type) || (usesMilk(s) && !s.milk))
+      if (s.state !== "empty" || !canAdd(s.world.day, p.held, s.type) || !s.put(p))
         return false;
-      s.put(p);
-      if (usesMilk(s))
-        s.milk--;
-      s.start("brewing", TIMINGS[s.type]);
+      if (usesMilk(s) && !s.milk) {
+        s.state = "waitingForMilk";
+        s.world.say(p, s.hint(p));
+      } else
+        startBrew(s);
       return true;
     },
     work(s, p, dt) {
@@ -253,14 +262,20 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
         brew(s, dt)
     },
     hint(s, p) {
+      if (usesMilk(s) && p.held?.kind === "jug" && s.milk < 3)
+        return "Refill the " + name.toLowerCase();
+      if (s.state === "waitingForMilk")
+        return "Bring a milk jug from the nursery";
       if (type === "eggnog" && p.held?.steps?.[0] === "eggnog")
         return drinkHint(s.world, p.held);
+      if (s.state === "ready" && p.held)
+        return "Cup ready · Free your hands to take it";
       if (s.state === "ready")
         return type === "eggnog" ? "Pick up, then add cinnamon" : "Pick up cup";
       if (s.state === "brewing")
         return type === "espresso" ? "Hold to grind" : "Brewing…";
       if (usesMilk(s) && !s.milk)
-        return "Bring a milk jug";
+        return "Place cup, then fetch a milk jug";
       return type === "eggnog" ? "Eggnog tap · Place an empty cup" : "Place a cup";
     }
   };

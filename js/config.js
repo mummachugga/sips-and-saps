@@ -33,7 +33,7 @@ const WIND_WARNING_SECONDS = 2;
 const MAP = [
   "#####################", "#U=K=E=M==#=B=B=B===#", "#T........#.........#", "#T........#.P..P..P.#",
   "#=........#.........#", "#S.................D#", "#S........@........D#", "#S.................D#",
-  "#=........#.P..P..P.#", "#.........#.........#", "#===X=====#=====X===#", "#####################"
+  "#=........#.P..P..P.#", "#.........#.........#", "#========X#=====X===#", "#####################"
 ];
 if (MAP.length !== 12 || MAP.some(row => row.length !== 21))
   throw new Error("The shops must be 21 × 12 tiles.");
@@ -108,7 +108,7 @@ const DAYS = [
   ],
   [
     "Seven Swans a-Swimming", 120, 12, 16, 60, [145, 215, 280],
-    "Golden Firs arrive! Take both halves of combo orders to the sleigh."
+    "Golden Firs arrive! Combos get 50% more time. Serve the drink at the window and the tree at the dock."
   ],
   [
     "Eight Maids a-Milking", 120, 12, 16, 55, [150, 230, 305],

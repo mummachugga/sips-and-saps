@@ -235,10 +235,14 @@ function drawStation(c, s, time) {
     if (onBeat) star(c, x - 26, y - 20, 4, GOLD, INK, 4);
     local(c, x - 15, y - 23 - lift * 7, 1, g => sprite(g, "eqaxe", 0, 0, 24), -lift * .35);
   }
-  if (usesMilk(s)) {
-    for (let i = 0; i < 3; i++)
-      blob(c, x - 9 + i * 9, y + 15, 3, 3, i < s.milk ? CREAM : "#74594c", INK, 1)
-  }
+}
+function drawMilkCount(c, s) {
+  // Milk is consumed at the start of a pour. Show "0 left" until the last cup is collected.
+  const refill = s.milk === 0 && (s.state === "empty" || s.state === "waitingForMilk");
+  const x = s.x * TILE + 4, y = TOP + s.y * TILE + 8;
+  const color = refill ? RED : s.milk <= 1 ? "#8a500d" : PINE;
+  box(c, x - 26, y - 10, 52, 19, 5, color, CREAM, 1);
+  label(c, refill ? "Refill" : s.milk + " left", x, y, 15, CREAM, "center", "bold");
 }
 function drawPlayer(c, p, w, time) {
   const reduce = Save.data.settings.reduceMotion, x = p.x * 48, y = TOP + p.y * 48;
@@ -351,8 +355,8 @@ function drawWind(c, w) {
   }
   c.restore();
 }
-function ticket(c, t, x, y, width, d, time) {
-  const patience = t.left / d.patience;
+function ticket(c, t, x, y, width, time) {
+  const patience = t.left / t.patience;
   const reduced = Save.data.settings.reduceMotion;
   const urgent = patience > 0 && patience < .25;
   const pulse = urgent && (reduced || Math.sin(time * 5) > 0);
@@ -367,9 +371,8 @@ function ticket(c, t, x, y, width, d, time) {
   sprite(c, "guest" + t.guest, x + 24, y + 22, 39);
   label(
       c,
-      t.kind === "combo"    ? "Combo · Dock" :
-          t.kind === "tree" ? "Sleigh dock" :
-                              "Serve window",
+      t.kind === "combo" && !t.gotDrink && !t.gotTree ? "Combo · 1.5× time" :
+          t.tree && !t.gotTree ? "Sleigh dock" : "Serve window",
       x + 46, y + 18, 20, trim, "left", "bold", sans, width - 52);
   if (t.drink && t.tree) {
     sprite(c, itemSprite({kind: "cup", steps: DRINKS[t.drink].steps}), x + 52, y + 48, 43);
@@ -511,6 +514,12 @@ function renderEffects(c, w) {
     c.restore();
   }
 }
+function highlightCounter(c, station, message) {
+  const x = station.x * TILE, y = TOP + station.y * TILE;
+  box(c, x + 2, y + 2, 44, 44, 6, null, RED, 3);
+  bubble(c, x + 24, y + 72, message, RED);
+  path(c, `M${x + 16} ${y + 58} l8 -9 l8 9`, "#fff5df", RED, 2);
+}
 function renderWorld(w) {
   const c = ctx, time = w.elapsed;
   if (!w.backdrop)
@@ -520,14 +529,18 @@ function renderWorld(w) {
   c.drawImage(w.backdrop, 0, TOP);
   if (w.windWarned)
     drawWind(c, w);
-  for (const s of w.stations.values()) drawStation(c, s, time);
-  if (Game.hints && w.players.some(p => canAdd(w.day, p.held, "cinnamon"))) {
-    const cinnamon = [...w.stations.values()].find(s => s.arg === "cinnamon");
-    const x = cinnamon.x * TILE, y = TOP + cinnamon.y * TILE;
-    box(c, x + 2, y + 2, 44, 44, 6, null, RED, 3);
-    bubble(c, x + 24, y + 72, "Add cinnamon", RED);
-    path(c, `M${x + 16} ${y + 58} l8 -9 l8 9`, "#fff5df", RED, 2);
+  const milkMachines = [];
+  let cart, cinnamon;
+  for (const s of w.stations.values()) {
+    drawStation(c, s, time);
+    if (s.type === "cart") cart = s;
+    if (s.arg === "cinnamon") cinnamon = s;
+    if (usesMilk(s)) milkMachines.push(s);
   }
+  if (Game.hints && cart && milkMachines.some(s => s.state === "waitingForMilk"))
+    highlightCounter(c, cart, "Milk jug");
+  if (Game.hints && cinnamon && w.players.some(p => canAdd(w.day, p.held, "cinnamon")))
+    highlightCounter(c, cinnamon, "Add cinnamon");
   if (Game.hints && w.day.day === 1 && w.served.length < 3) {
     for (const p of w.players) {
       const at = [...w.stations.values()], pot = at.find(s => s.type === "pot" && s.state !== "empty");
@@ -557,12 +570,17 @@ function renderWorld(w) {
     }
   }
   const counts = [0, 0];
+  let balance = 0;
   for (const t of w.orders.rail) {
-    const side = Number(t.kind !== "drink"), i = counts[side]++;
+    // Count each outstanding half for the help prompt, but draw each guest only once.
+    if (t.drink && !t.gotDrink) balance++;
+    if (t.tree && !t.gotTree) balance--;
+    const side = t.tree && !t.gotTree ? 1 : 0, i = counts[side]++;
     const x = side ? 984 : 24, y = TOP + 234 + i * 30;
     sprite(c, "guest" + t.guest, x, y, 38);
-    box(c, x - 11, y + 16, 22 * clamp(t.left / w.day.patience, .01, 1), 3, 1,
-        t.left < w.day.patience * .25 ? RED : PINE, null)
+    const patience = t.left / t.patience;
+    box(c, x - 11, y + 16, 22 * clamp(patience, .01, 1), 3, 1,
+        patience < .25 ? RED : PINE, null)
   }
   if (w.windWarned) {
     const offset = w.blowing ? 34 : 42;
@@ -570,8 +588,8 @@ function renderWorld(w) {
       windArrows(c, p.x * TILE - w.windSign * offset, TOP + p.y * TILE - 8, w.windSign, w.blowing);
   }
   for (const p of [...w.players].sort((a, b) => a.y - b.y)) drawPlayer(c, p, w, time);
-  if (Math.abs(counts[0] - counts[1]) >= 3)
-    bubble(c, counts[0] > counts[1] ? 217 : 780, TOP + 106, "↓  Help here!");
+  if (Math.abs(balance) >= 3)
+    bubble(c, balance > 0 ? 217 : 780, TOP + 106, "↓  Help here!");
   for (const p of w.players) {
     const s = w.station(p);
     const action = s?.action(p);
@@ -584,19 +602,21 @@ function renderWorld(w) {
     if (!w.orders.rail[i]) {
       label(c, "✧", x + 101, 48, 26, "#718772", "center")
     } else
-      ticket(c, w.orders.rail[i], x, 9, 202, w.day, time)
+      ticket(c, w.orders.rail[i], x, 9, 202, time)
   }
   for (const d of w.departures) {
     const f = d.age / .32;
     c.save();
     c.globalAlpha = 1 - f;
     ticket(
-        c, d.ticket, 9 + d.slot * 211, 9 - (Save.data.settings.reduceMotion ? 0 : 85 * f), 202, w.day,
+        c, d.ticket, 9 + d.slot * 211, 9 - (Save.data.settings.reduceMotion ? 0 : 85 * f), 202,
         time);
     c.restore()
   }
   sidebar(c, w);
   renderEffects(c, w);
+  // Keep the counts visible over station outlines and brewing sparkles.
+  for (const s of milkMachines) drawMilkCount(c, s);
   c.fillStyle = "#294e40";
   c.fillRect(0, 672, 1280, 48);
   for (const p of w.players) {

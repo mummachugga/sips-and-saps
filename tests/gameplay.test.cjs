@@ -138,7 +138,7 @@ for (const day of DAYS.slice(7)) {
   });
 }
 
-test("Eggnog combos use the dock, in either delivery order", () => {
+test("Combo drinks go to the café window and trees go to the dock in either order", () => {
   for (const treeFirst of [true, false]) {
     const w = new World(DAYS[7]), p = w.players[0];
     w.orders.rail = [];
@@ -147,36 +147,147 @@ test("Eggnog combos use the dock, in either delivery order", () => {
     combo.drink = "eggnog";
     function deliverTree() {
       p.held = tree(combo.tree, combo.ornament);
+      assert.ok(!tap(w, 2, 6, -1, 0));
       assert.equal(tap(w, 18, 6, 1, 0), "Deliver");
     }
     if (treeFirst) deliverTree();
     pour(w);
     tap(w, 5, 9, 0, 1);
-    assert.ok(!tap(w, 2, 6, -1, 0));
-    assert.match(w.feedback[0], /dock/i);
-    assert.equal(tap(w, 18, 6, 1, 0), "Deliver");
+    assert.match(w.station(p).hint(p), /window/i);
+    assert.equal(w.coins, 0);
+    assert.equal(tap(w, 2, 6, -1, 0), "Serve");
     assert.equal(combo.gotDrink, true);
-    if (!treeFirst) deliverTree();
+    if (!treeFirst) {
+      assert.equal(w.coins, 0);
+      deliverTree();
+    }
     assert.equal(w.orders.rail.length, 0);
+    assert.equal(w.streak, 1);
     assert.ok(w.coins > 0);
   }
 });
 
-test("Three pours empty the tap and a nursery jug restores it", () => {
+test("Day 12 gives each combo 67.5 seconds, including queued tickets", () => {
+  const w = new World(DAYS[11]), orders = w.orders;
+  const sounds = [];
+  w.sound = id => sounds.push(id);
+  orders.next = Infinity;
+  for (let i = 0; i < 5; i++) orders.open("combo");
+  const [drink, treeOrder, combo] = orders.rail, queued = orders.pending[0];
+  assert.equal(drink.left, 45);
+  assert.equal(treeOrder.left, 45);
+  assert.equal(combo.left, 67.5);
+  orders.update(45);
+  assert.equal(orders.rail.length, 5);
+  assert.equal(combo.left, 22.5);
+  assert.equal(queued.left, 67.5);
+  assert.ok(!sounds.includes("ticket_warn"));
+  orders.update(6);
+  assert.ok(sounds.includes("ticket_warn"));
+  orders.update(16.5);
+  assert.equal(orders.rail.length, 1);
+  assert.equal(orders.rail[0], queued);
+});
+
+test("Both elves can complete a combo in one frame, with tips based on its own timer", () => {
+  const w = new World(DAYS[11]), [cafe, nursery] = w.players;
+  w.orders.rail = [];
+  w.orders.open("combo");
+  const combo = w.orders.rail[0];
+  Object.assign(combo, {drink: "eggnog", tree: "green", ornament: false});
+  w.orders.next = Infinity;
+  w.orders.update(67.5 / 4); // Three quarters of the timer remain, earning a 25% tip.
+  Object.assign(cafe, {x: 2.5, y: 6.5, fx: -1, held: {kind: "cup", steps: ["eggnog", "cinnamon"]}});
+  Object.assign(nursery, {x: 18.5, y: 6.5, fx: 1, held: tree("green")});
+  input.pressed.add("KeyF");
+  input.pressed.add("KeyK");
+  frames(w, 1);
+  assert.equal(cafe.held, null);
+  assert.equal(nursery.held, null);
+  assert.equal(w.coins, Math.round(45 * 1.25));
+  assert.equal(w.streak, 1);
+  assert.equal(w.orders.rail.length, 0);
+});
+
+test("Matching drinks fill separate combo halves, including at the original dock", () => {
+  const w = new World(DAYS[11]), p = w.players[0];
+  w.orders.rail = [];
+  for (let i = 0; i < 2; i++) {
+    w.orders.open("combo");
+    w.orders.rail[i].drink = "eggnog";
+  }
+  const drink = () => ({kind: "cup", steps: ["eggnog", "cinnamon"]});
+  p.held = drink();
+  assert.equal(tap(w, 2, 6, -1, 0), "Serve");
+  assert.ok(w.orders.rail[0].gotDrink && !w.orders.rail[1].gotDrink);
+  p.held = drink();
+  assert.equal(tap(w, 18, 6, 1, 0), "Deliver");
+  assert.ok(w.orders.rail[1].gotDrink);
+  p.held = drink();
+  assert.ok(!tap(w, 2, 6, -1, 0));
+  assert.ok(p.held);
+  assert.equal(w.coins, 0);
+});
+
+test("After three eggnog pours a cup can wait for milk and resume on refill", () => {
   const w = new World(DAYS[7]);
   for (let i = 0; i < 3; i++) {
     pour(w);
-    tap(w, 4, 9, 0, 1); // Empty the cup, then discard it.
-    tap(w, 4, 9, 0, 1);
+    assert.equal(tap(w, 9, 9, 0, 1), "Empty");
+    assert.equal(tap(w, 9, 9, 0, 1), "Toss");
   }
   tap(w, 2, 2, 0, -1);
-  assert.ok(!tap(w, 9, 2, 0, -1));
+  const tapStation = w.stations.get("9,1"), p = w.players[0], cup = p.held;
+  assert.equal(tap(w, 9, 2, 0, -1), "Place");
+  assert.equal(p.held, null);
   assert.match(w.feedback[0], /milk jug/i);
-  tap(w, 4, 9, 0, 1);
+  frames(w, 190);
+  assert.equal(tapStation.milk, 0);
+  assert.equal(cup.steps.length, 0);
+  assert.equal(tap(w, 9, 2, 0, -1), "Take cup back");
+  assert.equal(p.held, cup);
+  assert.equal(tap(w, 9, 2, 0, -1), "Place");
   tap(w, 12, 9, 0, 1);
   assert.equal(tap(w, 9, 2, 0, -1), "Refill");
-  assert.equal(w.stations.get("9,1").milk, 3);
+  assert.equal(tapStation.milk, 2);
+  frames(w, 180);
+  assert.equal(tap(w, 9, 2, 0, -1), "Take");
+  assert.equal(p.held, cup);
+  assert.equal(tap(w, 5, 9, 0, 1), "Add");
+  assert.equal(drinkId(p.held), "eggnog");
+  tap(w, 9, 9, 0, 1);
+  tap(w, 9, 9, 0, 1);
   pour(w);
+});
+
+test("The steamer keeps the espresso while the second elf refills it", () => {
+  const w = new World(DAYS[7]), [cafe, nursery] = w.players;
+  const steamer = w.stations.get("7,1");
+  steamer.milk = 0;
+  cafe.held = {kind: "cup", steps: ["espresso"]};
+  assert.equal(tap(w, 7, 2, 0, -1), "Place");
+  nursery.held = {kind: "jug"};
+  assert.ok(steamer.grab(nursery));
+  assert.equal(nursery.held, null);
+  frames(w, 180);
+  assert.equal(tap(w, 7, 2, 0, -1), "Take");
+  assert.deepEqual(cafe.held.steps, ["espresso", "steamedMilk"]);
+  assert.equal(steamer.milk, 2);
+});
+
+test("A full gust cannot push an elf from cinnamon onto the café trash", () => {
+  for (const sign of [-1, 1]) {
+    const w = new World(DAYS[11]), p = w.players[0];
+    Object.assign(p, {x: 5.5, y: 9.5, fx: 0, fy: 1});
+    assert.equal(w.station(p).arg, "cinnamon");
+    w.windAt = 0;
+    w.windSign = sign;
+    for (let i = 0; i < 55; i++) {
+      frames(w, 1);
+      assert.notEqual(w.station(p).type, "trash");
+    }
+    assert.ok((p.x - 5.5) * sign > 1.5);
+  }
 });
 
 test("Both elves get a two-second warning before each alternating push", () => {

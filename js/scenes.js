@@ -560,7 +560,7 @@ function recipeGuide(recipe, day) {
     }
   }
   steps.push(["cup" + recipe.steps.join("-"), "Serve window",
-              day.combos ? "Tap to serve. Take combos to the dock." : "Tap to serve the drink."]);
+              day.combos ? "Serve all drinks here, including combos." : "Tap to serve the drink."]);
   return shopGuide("recipe", "Sips · New recipe", recipe.name, steps)
 }
 function treeSteps(day) {
@@ -837,7 +837,7 @@ function drinkCards(day) {
     <h2>Café · Serve window</h2>
     <p>${directions.join(" ")}</p>
     ${cards.join("")}
-    ${day.milk ? "<p>Milk steamer and eggnog tap · 3 uses per nursery jug.</p>" : ""}
+    ${day.milk ? "<p>Steamer and eggnog tap · Refill with a nursery jug after 3 uses. You can leave your cup while you fetch milk.</p>" : ""}
   </section>`;
 }
 function treeCards(day) {
@@ -861,7 +861,7 @@ scenes.book = {
     card(
         "Recipe cards",
         `<div class="recipes">${drinkCards(d)}${treeCards(d)}</div>` +
-            (d.combos ? "<h3>Combos · Take both items to the sleigh dock in either order.</h3>" : "") +
+            (d.combos ? "<h3>Combos · Drink at the window, tree at the dock. Either item can go first.</h3>" : "") +
             (orders.length ? `<div class="combo-list">${orders.map(order => `<div>${order}</div>`).join("")}</div>` : ""),
         [option("Back", () => go(bookFrom))], {className: "book-paper", back: () => go(bookFrom)});
   },

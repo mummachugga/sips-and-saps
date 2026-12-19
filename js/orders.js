@@ -48,12 +48,14 @@ class TicketManager {
         (d.combos && (this.serial % 5 === 2 || Math.random() < .12) ? "combo" :
              this.turn++ % 2                                        ? "tree" :
                                                                       "drink");
+    const patience = d.patience * (kind === "combo" ? 1.5 : 1);
     const order = {
       id: ++this.serial,
       kind,
       guest: (this.serial + d.day - 2) % 12,
       age: 0,
-      left: d.patience,
+      patience,
+      left: patience,
       drink: kind !== "tree" ? pick(d.drinks) : null,
       tree: kind !== "drink" ? pick(d.trees) : null,
       ornament: kind !== "drink" && d.ornaments && Math.random() < .36,
@@ -76,14 +78,14 @@ class TicketManager {
       this.rail.splice(this.rail.indexOf(t), 1);
       this.world.streak = 0;
       this.world.sound("ticket_lost");
-      this.world.fx("leave", t.kind === "drink" ? 1.5 : 19.5, 6.1, t.guest);
+      this.world.fx("leave", t.tree && !t.gotTree ? 19.5 : 1.5, 6.1, t.guest);
     }
     while (this.rail.length < 6 && this.pending.length) {
       this.rail.push(this.pending.shift());
       this.world.sound("ticket_new")
     }
     this.warn -= dt;
-    if (this.warn <= 0 && this.rail.some(t => t.left < this.world.day.patience * .25)) {
+    if (this.warn <= 0 && this.rail.some(t => t.left < t.patience * .25)) {
       this.world.sound("ticket_warn");
       this.warn = .6
     }
@@ -99,14 +101,14 @@ class TicketManager {
   matchingTicket(where, item) {
     if (!item)
       return;
-    const drink = drinkId(item);
-    return this.rail.find(t => {
-      if (where !== (t.kind === "drink" ? "window" : "dock"))
-        return false;
-      if (item.kind === "cup")
-        return drink && !t.gotDrink && t.drink === drink;
-      return item.kind === "tree" && !t.gotTree && t.tree === item.color && t.ornament === item.ornament;
-    });
+    if (item.kind === "cup") {
+      const drink = drinkId(item);
+      // The window serves every drink. Keep the original combo drop-off at the dock too.
+      return drink && this.rail.find(t => !t.gotDrink && t.drink === drink &&
+          (where === "window" || (where === "dock" && t.kind === "combo")));
+    }
+    if (item.kind === "tree" && where === "dock")
+      return this.rail.find(t => !t.gotTree && t.tree === item.color && t.ornament === item.ornament);
   }
   deliver(where, p) {
     const item = p.held, isDrink = item?.kind === "cup";
@@ -125,7 +127,7 @@ class TicketManager {
       this.world.say(p, "One half delivered!");
       return true;
     }
-    const w = this.world, ratio = match.left / w.day.patience, tip = clamp(ratio - .5, 0, .5);
+    const w = this.world, ratio = match.left / match.patience, tip = clamp(ratio - .5, 0, .5);
     const coins = Math.round(orderBase(match) * (1 + tip) * (1 + Math.min(5, w.streak) * .1));
     w.coins += coins;
     w.streak++;
