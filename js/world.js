@@ -177,6 +177,7 @@ class World {
     this.orders = null;
     this.feedback = ["", ""];
     this.feedbackTime = [0, 0];
+    this.feedbackIsHint = [false, false];
     if (typeof buildStations === "function")
       buildStations(this);
     if (typeof TicketManager !== "undefined")
@@ -191,15 +192,16 @@ class World {
     if (this.events.length > 80)
       this.events.shift()
   }
-  say(p, message) {
+  say(p, message, isHint = false) {
     this.feedback[p.id] = message;
-    this.feedbackTime[p.id] = 2
+    this.feedbackTime[p.id] = 2;
+    this.feedbackIsHint[p.id] = isHint;
   }
   invalid(p, msg) {
     this.sound("boop");
     p.shake = .2;
     if (msg)
-      this.say(p, msg);
+      this.say(p, msg, true);
     return false
   }
   isIce(x, y) {
@@ -244,6 +246,14 @@ class World {
     }
     for (const s of this.stations.values()) s.update(dt);
     this.orders?.update(dt);
+    // A gust or a partner's action can make a hint obsolete before it fades.
+    for (const p of this.players) {
+      if (this.feedbackTime[p.id] > 0 && this.feedbackIsHint[p.id]) {
+        const s = this.station(p);
+        if (s && s.hint(p) !== this.feedback[p.id])
+          this.feedbackTime[p.id] = 0;
+      }
+    }
     if (this.left <= 10 && Math.ceil(this.left) !== this.lastSecond && this.left > 0) {
       this.lastSecond = Math.ceil(this.left);
       this.sound("timer_tick", this.left < 3 ? 1.3 : 1)

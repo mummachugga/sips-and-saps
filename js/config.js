@@ -108,7 +108,7 @@ const DAYS = [
   ],
   [
     "Seven Swans a-Swimming", 120, 12, 16, 60, [145, 215, 280],
-    "Golden Firs arrive! Combos get 50% more time. Serve the drink at the window and the tree at the dock."
+    "Combos get 50% more time. Each elf can stay on their side! Trees go to the sleigh dock. Drinks can go to the café window or the dock."
   ],
   [
     "Eight Maids a-Milking", 120, 12, 16, 55, [150, 230, 305],

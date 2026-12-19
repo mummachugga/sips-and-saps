@@ -1,4 +1,6 @@
 "use strict";
+const MAX_ACTIVE_COMBOS = 3;
+const MAX_COMBOS_PER_BATCH = 2;
 const REWARDS = {
   simple: 10,
   complex: 15,
@@ -41,13 +43,16 @@ class TicketManager {
     const d = this.world.day;
     this.next = rand(...d.orderGap) * (d.waves ? 2 : 1)
   }
+  nextSingle() {
+    // Alternate ordinary guests so each shop gets work even on a short shift.
+    return this.turn++ % 2 ? "tree" : "drink";
+  }
   open(kind) {
     const d = this.world.day;
-    // Alternate ordinary guests so each shop gets work even on a short shift.
-    kind = kind ||
-        (d.combos && (this.serial % 5 === 2 || Math.random() < .12) ? "combo" :
-             this.turn++ % 2                                        ? "tree" :
-                                                                      "drink");
+    if (!kind && d.combos && (this.serial % 5 === 2 || Math.random() < .12))
+      kind = "combo";
+    if (!kind)
+      kind = this.nextSingle();
     const patience = d.patience * (kind === "combo" ? 1.5 : 1);
     const order = {
       id: ++this.serial,
@@ -62,11 +67,25 @@ class TicketManager {
       gotDrink: false,
       gotTree: false
     };
-    if (this.rail.length < 6) {
-      this.rail.push(order);
-      this.world.sound("ticket_new")
-    } else
+    if (this.rail.length < 6)
+      this.show(order);
+    else
       this.pending.push(order);
+    return order;
+  }
+  show(order) {
+    // Check at display time. A combo may have finished while this guest was waiting.
+    if (order.kind === "combo" && this.rail.filter(t => t.kind === "combo").length >= MAX_ACTIVE_COMBOS) {
+      order.kind = this.nextSingle();
+      if (order.kind === "drink") {
+        order.tree = null;
+        order.ornament = false;
+      } else
+        order.drink = null;
+      order.patience = order.left = this.world.day.patience;
+    }
+    this.rail.push(order);
+    this.world.sound("ticket_new");
   }
   update(dt) {
     for (const t of this.rail) {
@@ -80,9 +99,11 @@ class TicketManager {
       this.world.sound("ticket_lost");
       this.world.fx("leave", t.tree && !t.gotTree ? 19.5 : 1.5, 6.1, t.guest);
     }
+    let arrivingCombos = 0;
     while (this.rail.length < 6 && this.pending.length) {
-      this.rail.push(this.pending.shift());
-      this.world.sound("ticket_new")
+      const order = this.pending.shift();
+      this.show(order);
+      if (order.kind === "combo") arrivingCombos++;
     }
     this.warn -= dt;
     if (this.warn <= 0 && this.rail.some(t => t.left < t.patience * .25)) {
@@ -94,9 +115,26 @@ class TicketManager {
       const d = this.world.day, n = d.waves ? 3 : d.callIns && Math.random() < .34 ? 2 : 1;
       if (n === 2)
         this.world.sound("call");
-      for (let i = 0; i < n; i++) this.open();
+      // Include queued guests that just appeared if the new wave can join them.
+      // Count the whole new batch even when some of its cards have to wait.
+      let batchCombos = 0;
+      for (let i = 0; i < n; i++) {
+        const simultaneous = this.rail.length < 6 ? arrivingCombos : 0;
+        const capped = batchCombos + simultaneous >= MAX_COMBOS_PER_BATCH;
+        const order = capped ? this.open(this.nextSingle()) : this.open();
+        if (order.kind === "combo") batchCombos++;
+      }
       this.schedule();
     }
+  }
+  mostUrgent(matches) {
+    // Compare seconds left, not bar length. Keep rail order on ties.
+    let best;
+    for (const ticket of this.rail) {
+      if ((!best || ticket.left < best.left) && matches(ticket))
+        best = ticket;
+    }
+    return best;
   }
   matchingTicket(where, item) {
     if (!item)
@@ -104,11 +142,11 @@ class TicketManager {
     if (item.kind === "cup") {
       const drink = drinkId(item);
       // The window serves every drink. Keep the original combo drop-off at the dock too.
-      return drink && this.rail.find(t => !t.gotDrink && t.drink === drink &&
+      return drink && this.mostUrgent(t => !t.gotDrink && t.drink === drink &&
           (where === "window" || (where === "dock" && t.kind === "combo")));
     }
     if (item.kind === "tree" && where === "dock")
-      return this.rail.find(t => !t.gotTree && t.tree === item.color && t.ornament === item.ornament);
+      return this.mostUrgent(t => !t.gotTree && t.tree === item.color && t.ornament === item.ornament);
   }
   deliver(where, p) {
     const item = p.held, isDrink = item?.kind === "cup";

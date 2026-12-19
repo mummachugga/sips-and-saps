@@ -6,11 +6,13 @@ function drinkId(item) {
   return item?.kind === "cup" &&
       Object.keys(DRINKS).find(k => DRINKS[k].steps.join("|") === item.steps.join("|"))
 }
+function nextIngredient(item, drink) {
+  const recipe = DRINKS[drink].steps;
+  if (item.steps.every((step, i) => step === recipe[i]))
+    return recipe[item.steps.length];
+}
 function canAdd(day, item, step) {
-  return item?.kind === "cup" && day.drinks.some(k => {
-    const recipe = DRINKS[k].steps, candidate = [...item.steps, step];
-    return candidate.length <= recipe.length && candidate.every((v, i) => recipe[i] === v);
-  })
+  return item?.kind === "cup" && day.drinks.some(k => nextIngredient(item, k) === step);
 }
 function itemName(item) {
   if (!item)
@@ -46,13 +48,23 @@ class Station {
   action(p) {
     return this.def.action(this, p);
   }
+  prompt(p) {
+    const action = this.action(p);
+    // Players may still prep ahead, but don't nudge them to alter a ready order.
+    if (action === "Add" && this.world.orders.matchingTicket("window", p.held)) {
+      const wanted = this.world.orders.rail.some(t =>
+        t.drink && !t.gotDrink && nextIngredient(p.held, t.drink) === this.arg);
+      if (!wanted) return;
+    }
+    return action;
+  }
   grab(p) {
     const result = this.def.grab(this, p);
     if (result) {
       p.pop = .24;
       this.pulse = .25
     } else
-      this.world.invalid(p, this.def.reject?.(this, p) || this.hint(p));
+      this.world.invalid(p, this.hint(p));
     return result;
   }
   work(p, dt, edge) {
@@ -117,31 +129,59 @@ const counterDef = {
   name: "Counter",
   action: (s, p) => s.item ? (!p.held && "Take") : (p.held && "Place"),
   grab: (s, p) => s.item ? s.take(p) : s.put(p),
-  hint: (s, p) => s.item ? "Grab " + itemName(s.item) :
+  hint: (s, p) => s.item && p.held ? "Counter occupied · Free your hands" :
+      s.item             ? "Grab " + itemName(s.item) :
       p.held             ? "Set down " + itemName(p.held) :
                            "Rest an item here"
 };
 function supplyDef(name, item, sound) {
   return {
     name, action: (s, p) => !p.held && "Take",
-    grab: (s, p) => s.supply(p, item(s), sound), hint: s => "Take " + itemName(item(s)),
-                    reject: () => "Free your hands first"
+    grab: (s, p) => s.supply(p, item(s), sound),
+    hint: (s, p) => p.held ? "Free your hands first" : "Take " + itemName(item(s))
   }
 }
 function drinkHint(w, item) {
-  if (canAdd(w.day, item, "cinnamon"))
-    return "Add cinnamon at the bottom counter";
-  if (!drinkId(item))
-    return "Unfinished drink · R for recipes";
-  if (w.orders.matchingTicket("window", item))
+  if (item?.kind !== "cup")
+    return "Bring a filled cup first";
+  if (!item.steps.length)
+    return "Fill the cup first · R for recipes";
+  // A finished drink can also be the start of a longer recipe.
+  const next = w.orders.rail.filter(t => t.drink && !t.gotDrink)
+      .map(t => nextIngredient(item, t.drink)).filter(Boolean);
+  if (w.orders.matchingTicket("window", item)) {
+    if (next.length)
+      return "Serve at window or add " + INGREDIENTS[next[0]].toLowerCase();
     return "Take it to the café window";
-  return "No open ticket for this drink";
+  }
+  if (!next.length && w.day.drinks.includes(drinkId(item)))
+    return "No open ticket for this drink";
+  const choices = new Set(next.length ? next : w.day.drinks.map(k => nextIngredient(item, k)).filter(Boolean));
+  if (!choices.size)
+    return "Check the recipe with R";
+  if (choices.has("cinnamon"))
+    return "Add cinnamon at the bottom counter";
+  const names = [...choices].map(step => INGREDIENTS[step].toLowerCase());
+  return "Add " + names.join(" or ") + " next";
 }
 function serveHint(s, p) {
+  if (!p.held)
+    return s.type === "window" ? "Bring a finished drink" : "Bring a tree or combo drink";
+  if (p.held.kind === "seed")
+    return "Plant the seed in an empty pot";
+  if (p.held.kind === "jug")
+    return "Milk goes to the steamer or eggnog tap";
   if (p.held?.kind === "cup" && !s.action(p))
     return drinkHint(s.world, p.held);
-  if (p.held?.kind === "tree" && s.type === "window")
-    return "Take the tree to the sleigh dock";
+  if (p.held?.kind === "tree") {
+    if (s.type === "window")
+      return "Take the tree to the sleigh dock";
+    if (!s.action(p)) {
+      const sameTree = s.world.orders.rail.some(t => !t.gotTree && t.tree === p.held.color);
+      if (!sameTree) return "No open ticket for this tree";
+      return p.held.ornament ? "This order needs a plain tree" : "Add a star at the ornament bench";
+    }
+  }
   return s.type === "window" ? "Serve a drink" : "Deliver to the sleigh";
 }
 const STATIONS = {
@@ -163,7 +203,8 @@ const STATIONS = {
       s.world.sound("drop");
       return true
     },
-    hint: () => "Empty or discard"
+    hint: (s, p) => !p.held ? "Trash · Bring an unwanted item" :
+        p.held.kind === "cup" && p.held.steps.length ? "Empty the cup" : "Discard " + itemName(p.held)
   },
   window: {
     name: "Serve window",
@@ -181,8 +222,11 @@ const STATIONS = {
     label: s => INGREDIENTS[s.arg],
     action: (s, p) => canAdd(s.world.day, p.held, s.arg) && "Add",
     grab: () => false,
-    hint: (s, p) => s.arg === "cinnamon" && drinkId(p.held) ? drinkHint(s.world, p.held) :
-        "Add " + INGREDIENTS[s.arg],
+    hint(s, p) {
+      if (s.action(p) && !s.world.orders.matchingTicket("window", p.held))
+        return "Add " + s.name;
+      return drinkHint(s.world, p.held);
+    },
     work(s, p, dt, edge) {
       if (!canAdd(s.world.day, p.held, s.arg))
         return false;
@@ -245,7 +289,7 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
         return false;
       if (usesMilk(s) && !s.milk) {
         s.state = "waitingForMilk";
-        s.world.say(p, s.hint(p));
+        s.world.say(p, s.hint(p), true);
       } else
         startBrew(s);
       return true;
@@ -262,18 +306,22 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
         brew(s, dt)
     },
     hint(s, p) {
-      if (usesMilk(s) && p.held?.kind === "jug" && s.milk < 3)
-        return "Refill the " + name.toLowerCase();
+      if (usesMilk(s) && p.held?.kind === "jug")
+        return s.milk < 3 ? "Refill the " + name.toLowerCase() : "Milk already full";
       if (s.state === "waitingForMilk")
         return "Bring a milk jug from the nursery";
-      if (type === "eggnog" && p.held?.steps?.[0] === "eggnog")
-        return drinkHint(s.world, p.held);
       if (s.state === "ready" && p.held)
         return "Cup ready · Free your hands to take it";
       if (s.state === "ready")
         return type === "eggnog" ? "Pick up, then add cinnamon" : "Pick up cup";
       if (s.state === "brewing")
         return type === "espresso" ? "Hold to grind" : "Brewing…";
+      if (p.held && p.held.kind !== "cup")
+        return "Bring a cup first";
+      if (type === "steamedMilk" && !p.held?.steps.length)
+        return "Start with a cup of espresso";
+      if (p.held && !s.action(p))
+        return drinkHint(s.world, p.held);
       if (usesMilk(s) && !s.milk)
         return "Place cup, then fetch a milk jug";
       return type === "eggnog" ? "Eggnog tap · Place an empty cup" : "Place a cup";
@@ -367,7 +415,7 @@ STATIONS.pot = {
       }
     }
   },
-  hint: s => ({
+  hint: (s, p) => p.held && (s.state === "seeded" || s.state === "grown") ? "Free your hands first" : ({
     empty: "Plant a seed",
     seeded: "Hold to water",
     growing: "Growing…",
@@ -401,9 +449,10 @@ STATIONS.bench = {
     }
     return true;
   },
-  hint: s => s.state === "ready" ? "Pick up star tree" :
-      s.state === "decorating"   ? "Hold to decorate" :
-                                   "Place a plain tree"
+  hint: (s, p) => s.state === "ready" ? (p.held ? "Free your hands to take the tree" : "Pick up star tree") :
+      s.state === "decorating"         ? "Hold to decorate" :
+      p.held?.ornament                 ? "This tree already has a star" :
+                                         "Place a plain tree"
 };
 function buildStations(world) {
   const d = world.day, required = new Set(d.drinks.flatMap(k => DRINKS[k].steps));

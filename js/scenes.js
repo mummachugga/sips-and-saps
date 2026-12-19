@@ -861,7 +861,7 @@ scenes.book = {
     card(
         "Recipe cards",
         `<div class="recipes">${drinkCards(d)}${treeCards(d)}</div>` +
-            (d.combos ? "<h3>Combos · Drink at the window, tree at the dock. Either item can go first.</h3>" : "") +
+            (d.combos ? "<h3>Combos · Either item first. Serve drinks at the window or dock. Deliver trees at the dock.</h3>" : "") +
             (orders.length ? `<div class="combo-list">${orders.map(order => `<div>${order}</div>`).join("")}</div>` : ""),
         [option("Back", () => go(bookFrom))], {className: "book-paper", back: () => go(bookFrom)});
   },

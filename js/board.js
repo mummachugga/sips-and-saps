@@ -277,7 +277,7 @@ function drawPlayer(c, p, w, time) {
         y - 8 + Math.sin(time * 13) * 2, 29);
   const [tx, ty] = p.target(), s = w.station(p);
   box(c, tx * 48 + 3, TOP + ty * 48 + 3, 42, 42, 8, null, color, 2.5);
-  const action = s?.action(p);
+  const action = s?.prompt(p);
   if (action) {
     const icon = heldActions.has(action) || action === "Add" ? "eqwork" : "eqhand";
     sprite(c, icon, tx * 48 + 39, TOP + ty * 48 + 7, 22);
@@ -557,7 +557,7 @@ function renderWorld(w) {
         target = kettle.item ? kettle : at.find(s => s.type === "cups" && s.x === 2)
       } else
         target = pot || at.find(s => s.type === "seeds");
-      if (target) {
+      if (target && (target.action(p) || target.state === "brewing" || target.state === "growing")) {
         const x = target.x * 48, y = TOP + target.y * 48;
         box(c, x + 3, y + 2, 42, 42, 8, null, p.id ? "#487851" : "#b5534c", 2.5);
         if (w.elapsed < 7 && w.station(p) !== target && (target.type === "seeds" || target.type === "cups")) {
@@ -592,7 +592,7 @@ function renderWorld(w) {
     bubble(c, balance > 0 ? 217 : 780, TOP + 106, "↓  Help here!");
   for (const p of w.players) {
     const s = w.station(p);
-    const action = s?.action(p);
+    const action = s?.prompt(p);
     if (Game.hints && (action || (!s && w.day.day === 1 && w.elapsed < 7)))
       drawActionHint(c, p, action);
   }
