@@ -35,9 +35,9 @@ h3 { font:bold 24px/1.3 Georgia,serif; color:var(--pine) }
 .choice.selected .choice-icon { color:#efd196 }
 .choice:disabled,.day-slot:disabled { cursor:default; background:#e9ddc5; color:#756a57; box-shadow:none }
 .choice:disabled .arrow { visibility:hidden }
-.menu-paper { left:1032px; top:369px; width:366px; padding:24px 25px; border-radius:18px }
-.menu-paper h1 { font-size:46px; margin:10px 0 18px }
-.menu-list { gap:9px }
+.menu-paper { left:1032px; top:364px; width:366px; padding:16px 25px; border-radius:18px }
+.menu-paper h1 { font-size:43px; margin:6px 0 12px }
+.menu-list { gap:7px; margin-top:12px }
 .menu-list .choice { min-height:50px }
 .menu-list .choice:has(small) { min-height:70px }
 .menu-list .choice strong { font-size:26px }
@@ -78,8 +78,18 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 .paper.shop-intro { width:820px; padding:18px 28px 22px }
 .paper.shop-intro:has(.shop-guide + .shop-guide) { width:1060px }
 .shop-intro h1 { margin-bottom:5px }
+.shop-intro .floret { display:none }
+.shop-intro .actions { margin-top:9px }
+.shop-intro p.meta { margin:6px auto }
+.shop-intro .shop-guides { margin:8px auto }
 .shop-intro .day-verse { display:flex; align-items:center; justify-content:center; gap:10px }
 .shop-intro .day-verse p { margin:0; text-align:left; font-size:20px }
+.recipe-hint,.hat-offer { border:1px solid #bc8b31; border-radius:10px; background:linear-gradient(#ffeab1,#f7d58b); color:#51381d }
+.recipe-hint { font-size:19px; font-weight:bold; padding:3px 6px }
+.recipe-hint kbd { padding:1px 7px }
+.hat-offer { display:flex; align-items:center; justify-content:center; padding:10px 0; margin:12px auto 0; font-size:19px }
+.hat-offer h3 { font-size:23px; margin-bottom:3px }
+.hat-offer strong { color:#8b3032 }
 .shop-guides { display:flex; justify-content:center; align-items:flex-start; gap:16px; margin:12px auto }
 .shop-guide { flex:1; padding:10px 14px; border:1px solid #b99b6b; border-radius:10px; background:#fff7e5; text-align:left }
 .shop-guide header { border-bottom:1px solid #d6bd92; padding-bottom:5px }
@@ -111,9 +121,11 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 .lit kbd { color:white; background:var(--pine); border-color:var(--gold) }
 .paper.book-paper { width:1120px; padding:18px 26px 22px }
 .book-paper .floret { display:none }
-.book-paper h1 { margin-bottom:10px; font-size:37px }
+.book-paper h1 { margin-bottom:2px; font-size:35px }
+.book-paused { font-size:19px; color:var(--pine); font-weight:bold; margin-bottom:9px }
 .book-paper h3 { font-size:21px }
 .book-paper .actions { margin-top:12px }
+.book-paper:has(.combo-list) .recipe canvas { width:46px; height:46px }
 .recipes { display:grid; grid-template-columns:1.08fr 1fr; gap:14px; margin-bottom:10px }
 .recipes p { font-size:18px; line-height:1.2; margin:6px 0 }
 .recipe { display:flex; align-items:center; gap:7px; border-top:1px solid #dcc6a2 }
@@ -125,6 +137,26 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 .seed-bins div,.combo-list div { border-radius:7px; background:#f3e6cc }
 .seed-bins div { display:flex; align-items:center; justify-content:space-between; font-weight:bold }
 .combo-list { margin-top:5px }
+.paper.cookbook { width:1096px; padding:21px 29px 24px; background:#653d30; box-shadow:inset 0 0 0 6px #794b38,inset 0 0 0 7px #bf9663,0 10px 0 #1c382d80 }
+.cookbook header,.cookbook footer,.cookbook [data-options] { display:flex; align-items:center; justify-content:space-between; gap:13px }
+.cookbook header,.cookbook footer { color:var(--paper); font:bold 22px Georgia,serif; padding:0 10px }
+.cookbook h1 { margin:0; color:var(--paper); font-size:35px }
+.cookbook .choice { width:auto; min-width:140px; justify-content:center; text-align:center }
+.cookbook .choice .arrow { display:none }
+.cookbook .choice strong { font-size:21px }
+.spread { display:grid; grid-template-columns:1fr 1.18fr; height:468px; margin:14px auto 22px; box-shadow:0 4px #c6aa7c,0 6px #ffebc9,0 8px #af8658; border-radius:12px; background:#f5e6c7; overflow:hidden }
+.spread section { display:flex; flex-direction:column; justify-content:center; align-items:center; border:0 }
+.spread .portrait { transform-origin:right; border-radius:12px 0 0 12px; color:#825933; background:linear-gradient(90deg,#f7e7c8,#fff7e4 75%,#f5e6c7 95%,#d2b795) }
+.spread .shop-guide { transform-origin:left; padding:18px 28px; border-radius:0 12px 12px 0; background:linear-gradient(90deg,#d2b795,#fcf1d8 5%,#fff8e9 78%,#f9ebcf) }
+.spread .ribbon { background:var(--red); color:var(--paper); font:bold 22px Georgia,serif; padding:7px 42px; clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%) }
+.spread .medallion { display:grid; place-items:center; width:232px; height:232px; margin:24px 0 12px; border:2px solid #c79755; border-radius:50%; outline:2px dotted #c79755; outline-offset:5px; background:radial-gradient(#fff9e5,#f3d9a4) }
+.spread .locked canvas { filter:brightness(0); opacity:.35 }
+.spread h2 { font:bold 33px Georgia,serif; color:var(--pine); margin:8px 0 }
+.spread .shop-guide h2 { margin:0 0 8px; font-size:29px }
+.spread .shop-guide ol { width:100%; gap:7px; margin:3px 0 }
+.spread .shop-guide li { min-height:44px; font-size:19px; gap:9px }
+.spread .cookbook-tip { padding-top:10px; margin-top:12px; border-top:1px solid #c8ab78; font-size:18px; color:#704d34; width:100% }
+.spread .discovery { text-align:center }
 .result-stars { color:#a97627; font-size:57px; letter-spacing:5px }
 .paper p.score { font:bold 34px Georgia,serif }
 .corner-actions { position:absolute; right:41px; bottom:39px; display:flex; align-items:center; gap:14px }

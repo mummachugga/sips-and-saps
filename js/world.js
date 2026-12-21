@@ -159,8 +159,10 @@ class Elf {
   }
 }
 class World {
-  constructor(day, swap = false) {
+  constructor(day, swap = false, chickenHats = false) {
     this.day = day;
+    this.chickenHats = chickenHats;
+    this.goals = chickenHats ? [hatGoal(day), ...day.stars.slice(1)] : day.stars;
     this.players = [new Elf(0, Number(swap)), new Elf(1, Number(!swap))];
     this.stations = new Map();
     this.events = [];
@@ -260,6 +262,6 @@ class World {
     }
   }
   stars() {
-    return this.day.stars.filter(n => this.coins >= n).length
+    return this.goals.filter(n => this.coins >= n).length
   }
 }

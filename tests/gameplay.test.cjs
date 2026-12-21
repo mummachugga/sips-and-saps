@@ -44,6 +44,178 @@ function hold(w, count) {
   frames(w, 1);
 }
 
+test("Each early batch serves both shops, with at least 12 seconds to finish", t => {
+  const random = t.mock.method(gameMath, "random", () => 0);
+  for (const [i, gaps] of [[0, [21, 24]], [1, [19, 22]], [2, [17, 20]]]) {
+    const day = DAYS[i];
+    assert.deepEqual([...day.orderGap], gaps);
+    for (const roll of [0, .5, .99999]) {
+      random.mock.mockImplementation(() => roll);
+      const w = new World(day), times = [];
+      for (let tick = 0; tick <= day.time * 60; tick++) {
+        w.left = day.time - tick / 60;
+        if (tick) w.orders.update(1 / 60);
+        if (!w.orders.rail.length) continue;
+        assert.deepEqual(Array.from(w.orders.rail, t => t.kind), ["drink", "tree"]);
+        assert.ok(w.left >= 12);
+        const gap = (tick - times.at(-1)) / 60;
+        if (times.length) assert.ok(gap >= gaps[0] && gap <= gaps[1] + 1 / 60);
+        times.push(tick);
+        w.orders.rail.length = 0;
+      }
+      assert.equal(times.length, i === 2 || (i === 1 && roll === 0) ? 5 : 4);
+    }
+  }
+  assert.ok(DAYS.slice(3).every(day => !day.paired));
+});
+
+test("Early pairs wait for two free slots and never slip into the final seconds", () => {
+  const w = new World(DAYS[0]), orders = w.orders;
+  for (let i = 0; i < 3; i++) orders.open();
+  orders.next = 0;
+  orders.update(0);
+  assert.equal(orders.rail.length, 5);
+  orders.rail.pop();
+  orders.update(0);
+  assert.equal(orders.rail.length, 6);
+  orders.rail.length = 0;
+  w.left = 11;
+  orders.next = 0;
+  orders.update(0);
+  assert.equal(orders.rail.length + orders.pending.length, 0);
+});
+
+test("Chicken hats change only the one-star goal for the current shift", () => {
+  const goals = [30, 35, 40, 70, 75, 90, 100, 105, 135, 150, 155, 210];
+  for (const [i, day] of DAYS.entries()) {
+    const original = [...day.stars];
+    const assisted = new World(day, true, true), normal = new World(day);
+    assert.deepEqual([...assisted.goals], [goals[i], ...original.slice(1)]);
+    assert.deepEqual([...normal.goals], original);
+    normal.coins = assisted.coins = goals[i];
+    assert.equal(normal.stars(), 0);
+    assert.equal(assisted.stars(), 1);
+    for (const index of [1, 2]) {
+      assisted.coins = original[index] - 1;
+      assert.equal(assisted.stars(), index);
+      assisted.coins++;
+      assert.equal(assisted.stars(), index + 1);
+    }
+  }
+});
+
+// Exercise the real transitions and persistence without a browser or rendering loop.
+function session(storage = {}) {
+  const save = readFileSync(join(__dirname, "../js/save.js"), "utf8");
+  return vm.runInNewContext(source + "\n" + save + `
+    let panel;
+    card = (title, body, options) => { panel = {title, body, options}; };
+    startReadingHold = () => {};
+    ({Save, Game, DAYS, input, startShift, enterDay, cookbookPages, cookbookSpread,
+      panel: () => panel,
+      choose: text => panel.options.find(o => o.text === text).action(),
+      press: code => { input.pressed.add(code); Game.update(1/60); }})
+  `, {
+    innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {},
+    matchMedia: () => ({matches: false}),
+    AudioEngine: {track() {}, play() {}, update() {}},
+    localStorage: {getItem: key => storage[key], setItem: (key, value) => storage[key] = value},
+    document: {
+      addEventListener() {},
+      getElementById: () => ({style: {}, replaceChildren() {}, getContext: () => ({setTransform() {}})})
+    }
+  });
+}
+
+test("Third loss unlocks both choices across reloads and either retry until a win", () => {
+  const storage = {}, first = session(storage);
+  first.Save.start(true);
+  for (let i = 1; i <= 3; i++) {
+    first.startShift();
+    first.Game.go("results");
+    assert.equal(first.panel().options.length, i === 3 ? 3 : 2);
+  }
+  const {Game, Save, choose, enterDay, panel, DAYS} = session(storage);
+  enterDay(1);
+  choose("Open the shops");
+  assert.equal(Game.scene, "hats");
+  for (const hats of [true, false]) {
+    choose(hats ? "Wear the chicken hats!" : "Try again normally");
+    assert.equal(Game.world.chickenHats, hats);
+    Game.go("results");
+    assert.deepEqual(Array.from(panel().options, o => o.text),
+                     ["Wear the chicken hats!", "Try again normally", "Main menu"]);
+  }
+  choose("Wear the chicken hats!");
+  Game.world.coins = 30;
+  Game.go("results");
+  assert.equal(Save.data.days[1].stars, 1);
+  assert.equal(Save.data.nextDay, 2);
+  assert.deepEqual([...Save.data.gifts], [DAYS[0].gift]);
+  assert.equal(session(storage).Save.canWearHats(DAYS[0]), false);
+  enterDay(2);
+  choose("Open the shops");
+  assert.equal(Game.world.chickenHats, false);
+});
+
+test("Old saves keep progress, failure counts stay separate and normal wins clear hats", () => {
+  const storage = {"sipsAndSaps.save.v1": JSON.stringify({
+    version: 1, days: {1: {best: 110, stars: 3}}, gifts: ["partridge"], started: true
+  })};
+  const {Save, DAYS} = session(storage);
+  assert.equal(Save.data.nextDay, 2);
+  for (const day of [1, 2, 1, 2, 1]) Save.recordResult(DAYS[day - 1], 0, 0);
+  assert.ok(Save.canWearHats(DAYS[0]));
+  assert.ok(!Save.canWearHats(DAYS[1]));
+  Save.recordResult(DAYS[0], 40, 1);
+  const reloaded = session(storage).Save;
+  assert.equal(reloaded.data.days[1].best, 110);
+  assert.equal(reloaded.data.days[1].stars, 3);
+  assert.ok(!reloaded.canWearHats(DAYS[0]));
+  assert.equal(reloaded.data.failures[2], 2);
+  reloaded.start(false);
+  assert.equal(Object.keys(reloaded.data.failures).length, 0);
+});
+
+test("The collection unlocks on reaching a day and keeps retired recipes", () => {
+  const {cookbookPages, cookbookSpread, DAYS} = session();
+  assert.equal(cookbookPages.length, 10);
+  for (const entry of cookbookPages) {
+    const locked = cookbookSpread(entry, entry.day - 1);
+    assert.ok(!locked.includes(entry.name));
+    assert.ok(locked.includes("Discover on Day " + entry.day));
+    assert.ok(cookbookSpread(entry, entry.day).includes(entry.name));
+    assert.ok(cookbookSpread(entry, 12).includes(entry.name));
+  }
+  const spruce = cookbookPages.find(p => p.seed === "green");
+  assert.doesNotMatch(cookbookSpread(spruce, 4), /ornament bench/);
+  assert.match(cookbookSpread(spruce, 5), /ornament bench/);
+  assert.deepEqual(Array.from(DAYS.filter(d => d.newRecipe), d => d.day), [1, 2, 4, 6, 8, 10]);
+});
+
+test("R freezes the countdown, shift and guest timers and returns to the same world", () => {
+  const {Game, startShift, press, panel} = session();
+  startShift();
+  const w = Game.world;
+  Game.update(1);
+  press("KeyR");
+  Game.update(10);
+  press("KeyR");
+  assert.equal(Game.scene, "countdown");
+  assert.ok(Game.age < 1.1);
+  Game.update(3);
+  assert.equal(Game.scene, "play");
+  const left = w.orders.rail[0].left;
+  press("KeyR");
+  assert.match(panel().body, /Both shops are paused/);
+  Game.update(20);
+  press("KeyR");
+  assert.equal(Game.scene, "play");
+  assert.equal(Game.world, w);
+  assert.equal(w.elapsed, 0);
+  assert.equal(w.orders.rail[0].left, left);
+});
+
 // Follow the printed ingredients using the actual counters, including the second
 // machine for lattes and mochas. Only espresso requires a sustained press.
 const counters = {

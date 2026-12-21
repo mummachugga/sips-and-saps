@@ -264,7 +264,8 @@ function drawPlayer(c, p, w, time) {
   if (p.held?.kind === "tree")
     local(c, x - p.fx * 17, y + 3, 1, g => sprite(g, itemSprite(p.held), 0, -5, 52), -.6 + p.fx * .35);
   sprite(
-      c, "elf" + [p.side, face, Number((time + p.id * .8) % 3.7 < .14), Number(!!p.held)].join("-"),
+      c, (w.chickenHats ? "hat-elf" : "elf") +
+          [p.side, face, Number((time + p.id * .8) % 3.7 < .14), Number(!!p.held)].join("-"),
       x + shake, y - 13 + bob, 52 + p.pop * 7, 52 - p.pop * 4);
   if (p.held && p.held.kind !== "tree")
     sprite(c, itemSprite(p.held), x + p.fx * 11, y - 26 + bob, 34);
@@ -439,7 +440,7 @@ function sidebar(c, w) {
   label(
       c,
       stars === 3 ? "All three stars!" :
-                    w.day.stars[stars] + " coins for " + (stars === 0 ? "a star" : "next star"),
+                    w.goals[stars] + " coins for " + (stars === 0 ? "a star" : "next star"),
       1144, 378, 20, INK, "center");
   label(c, "Gift shelf", 1144, 413, 24, PINE, "center", "bold", serif);
   for (let i = 0; i < 12; i++) {
@@ -630,5 +631,16 @@ function renderWorld(w) {
           CREAM, "left", "normal", sans, 389);
     }
   }
-  label(c, "R  Recipes     Esc  Pause", 1257, 697, 20, CREAM, "right");
+  c.save();
+  if (w.day.newRecipe && w.elapsed < 8 && !Save.data.settings.reduceMotion) {
+    c.shadowColor = GOLD;
+    c.shadowBlur = 9 + 5 * Math.sin(w.elapsed * 3);
+  }
+  box(c, 901, 679, 242, 35, 9, GOLD, "#ffe4a3", 1.5);
+  c.restore();
+  box(c, 908, 683, 29, 27, 5, CREAM, INK, 1.5);
+  label(c, "R", 922, 697, 21, INK, "center", "bold");
+  path(c, "M958 689 Q952 685 945 687 V704 Q952 702 958 706 Q964 702 971 704 V687 Q964 685 958 689Z M958 689 V706", CREAM, INK, 1.8);
+  label(c, "Recipes + Pause", 979, 697, 19, INK, "left", "bold", sans, 156);
+  label(c, "Esc  Pause", 1261, 697, 20, CREAM, "right");
 }

@@ -173,7 +173,22 @@ function topping(c, name) {
       }, -.42)
   }
 }
-function elf(c, side = 0, face = "front", blink = false, carrying = false) {
+function chickenHat(c, face) {
+  const white = "#fffdf1";
+  path(c, "M37 14 C27 4 39 0 44 7 C46 -1 57 0 55 8 C65 0 72 10 60 16Z", "#e74b40");
+  path(c, "M16 35 Q18 9 49 10 Q80 8 83 35 Q49 30 16 35Z", white);
+  for (const x of [19, 79])
+    blob(c, x, 31, 7, 6, white);
+  if (face === "back") {
+    path(c, "M41 23 Q44 30 49 24 Q54 30 58 22", null, "#dbbc88", 2);
+    return;
+  }
+  const x = face === "left" ? 37 : face === "right" ? 61 : 49;
+  for (const eye of [x - 10, x + 10])
+    blob(c, eye, 21, 3.2, 3.8, "#422921", null);
+  path(c, "M" + x + " 35 l-9 -8 q9 -7 18 0Z", "#ffb632", INK, 2);
+}
+function elf(c, side = 0, face = "front", blink = false, carrying = false, hats = false) {
   const outfit = side ? "#56805c" : "#ca6461", hair = "#e5ad70", skin = "#ffe0b7";
   blob(c, 50, 91, 29, 4, "#5f402d32", null);
   for (const x of [32, 54]) {
@@ -207,6 +222,8 @@ function elf(c, side = 0, face = "front", blink = false, carrying = false) {
     for (const x of [32, 65]) blob(c, x + k, 50, 4.7, 2.4, "#eaa28c", null);
     path(c, "M" + (46 + k) + " 53 q3 3 6 -1", null, INK, 1.6);
   }
+  if (hats)
+    return chickenHat(c, face);
   path(c, "M19 33 Q21 12 43 8 Q62 3 76 15 Q83 21 82 31 Q75 25 70 27 Q47 21 22 37Z", outfit);
   if (!side) {
     path(
@@ -475,15 +492,17 @@ function prepareArt() {
   for (const side of [0, 1])
     for (const face of ["front", "left", "right", "back"])
       for (const blink of [0, 1])
-        for (const carry of [0, 1])
-          cacheSprite(
-              "elf" + [side, face, blink, carry].join("-"), g => elf(g, side, face, blink, carry));
+        for (const carry of [0, 1]) {
+          const key = "elf" + [side, face, blink, carry].join("-");
+          cacheSprite(key, g => elf(g, side, face, blink, carry));
+          cacheSprite("hat-" + key, g => elf(g, side, face, blink, carry, true));
+        }
   for (let i = 0; i < 12; i++) {
     cacheSprite("gift" + i, g => gift(g, i), 288);
     cacheSprite("guest" + i, g => critter(g, i))
   }
   for (const color of Object.keys(TREES)) {
-    for (const o of [0, 1]) cacheSprite("tree" + color + o, g => pine(g, color, o));
+    for (const o of [0, 1]) cacheSprite("tree" + color + o, g => pine(g, color, o), o ? 115 : 256);
     cacheSprite("seed" + color, g => seedIcon(g, color));
     cacheSprite("bin" + color, g => equipment(g, "seeds", color))
   }
@@ -499,7 +518,7 @@ function prepareArt() {
       const steps = r.steps.slice(0, n);
       cups.set("cup" + steps.join("-"), steps)
     }
-  for (const [key, steps] of cups) cacheSprite(key, g => mug(g, steps));
+  for (const [key, steps] of cups) cacheSprite(key, g => mug(g, steps), 256);
   Art.total = Art.queue.length + 3;
   Art.queue.push(() => {
     if (typeof AudioEngine !== "undefined")

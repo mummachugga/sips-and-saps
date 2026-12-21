@@ -16,6 +16,10 @@ function orderBase(order) {
   return value + (order.kind === "combo" ? REWARDS.combo : 0);
 }
 function idealRunMaximum(day) {
+  if (day.paired) {
+    const pairs = 1 + Math.floor((day.time - LAST_PAIR_SECONDS) / day.orderGap[0]);
+    return Math.ceil(pairs * (REWARDS.simple + REWARDS.tree) * 2.25);
+  }
   const biggest = {
     kind: day.combos ? "combo" : "tree",
     tree: day.trees.at(-1),
@@ -41,7 +45,12 @@ class TicketManager {
   }
   schedule() {
     const d = this.world.day;
-    this.next = rand(...d.orderGap) * (d.waves ? 2 : 1)
+    this.next = rand(...d.orderGap) * (d.waves ? 2 : 1);
+    // Fit the last pair in when the minimum gap still leaves time to serve it.
+    // Allow a tick for rounding at the cutoff.
+    const remaining = this.world.left - LAST_PAIR_SECONDS - 1 / 60;
+    if (d.paired && remaining >= d.orderGap[0])
+      this.next = Math.min(this.next, remaining);
   }
   nextSingle() {
     // Alternate ordinary guests so each shop gets work even on a short shift.
@@ -112,7 +121,17 @@ class TicketManager {
     }
     this.next -= dt;
     if (this.next <= 0 && !this.pending.length) {
-      const d = this.world.day, n = d.waves ? 3 : d.callIns && Math.random() < .34 ? 2 : 1;
+      const d = this.world.day;
+      if (d.paired) {
+        // Wait for two free slots so both shops see their tickets together.
+        if (this.world.left < LAST_PAIR_SECONDS || this.rail.length > 4)
+          return;
+        this.open("drink");
+        this.open("tree");
+        this.schedule();
+        return;
+      }
+      const n = d.waves ? 3 : d.callIns && Math.random() < .34 ? 2 : 1;
       if (n === 2)
         this.world.sound("call");
       // Include queued guests that just appeared if the new wave can join them.

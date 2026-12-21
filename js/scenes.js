@@ -7,7 +7,7 @@ const menuState = {
   buttons: [],
   back: null
 };
-let dayNumber = 1, slide = 0, slideAge = 0, rewardSaved = false, swapChoice = false,
+let dayNumber = 1, slide = 0, slideAge = 0, swapChoice = false,
     resetPending = false, returnScene = "play", bookFrom = "pause", pauseAge = 0;
 const settings = () => Save.data.settings;
 function music(name) {
@@ -341,10 +341,11 @@ scenes.menu = {
               "Load Game", () => go("select"), "❖", !d.started,
               d.started ? "Day " + Math.min(d.nextDay, 12) + " · " + d.gifts.length + " gifts" :
                           "No saved game yet"),
+          option("Recipe Book", () => go("cookbook"), "book"),
           option("Sound Settings", () => go("sound"), "♪"),
           option("Music Player", () => go("musicPlayer"), "♫"),
           option("Credits", () => go("credits"), "✧")
-        ], null, previousScene === "story" ? 0 : 1);
+        ], null, previousScene === "story" ? 0 : previousScene === "cookbook" ? 3 : 1);
     if (Save.bad)
       notice("This save could not be read. Choose New Game for a fresh start.", 5500);
     else if (Save.unavailable)
@@ -352,7 +353,7 @@ scenes.menu = {
   },
   update: navigate,
   exit(nextScene) {
-    if (nextScene !== "select" && nextScene !== "story")
+    if (!["select", "story", "cookbook"].includes(nextScene))
       music(null)
   },
   render: menuPoster
@@ -546,7 +547,7 @@ function shopGuide(kind, heading, title, steps) {
     ${guideSteps(steps)}
   </section>`
 }
-function recipeGuide(recipe, day) {
+function recipeSteps(recipe, day) {
   const steps = [["eqcups", "Cup stack", "Grab an empty cup."]];
   for (const ingredient of recipe.steps) {
     if (machineSpecs[ingredient]) {
@@ -560,8 +561,9 @@ function recipeGuide(recipe, day) {
     }
   }
   steps.push(["cup" + recipe.steps.join("-"), "Serve window",
-              day.combos ? "Serve all drinks here, including combos." : "Tap to serve the drink."]);
-  return shopGuide("recipe", "Sips · New recipe", recipe.name, steps)
+              day.combos && day.day <= (recipe.lastDay ?? Infinity) ?
+                  "Serve all drinks here, including combos." : "Tap to serve the drink."]);
+  return steps;
 }
 function treeSteps(day) {
   const steps = [
@@ -589,6 +591,96 @@ function treeGuide(day) {
     ]);
   return ""
 }
+const drinkPages = Object.values(DRINKS);
+const cookbookPages = [
+  ...drinkPages.map(recipe => ({...recipe, sprite: "cup" + recipe.steps.join("-")})),
+  ...Object.entries(TREES).map(([seed, tree]) => ({...tree, seed, sprite: "tree" + seed + "0"}))
+];
+function cookbookTip(entry, day) {
+  if (entry.seed)
+    return day.ornaments ? "Check for a star on the ticket before decorating your tree." :
+                           "While one tree grows, you can plant another seed in a spare pot.";
+  if (entry.lastDay)
+    return "Plain Hot Cocoa is on the menu through Day " + entry.lastDay + ".";
+  if (day.milk && entry.steps.some(step => step === "steamedMilk" || step === "eggnog"))
+    return "After three uses, bring a jug from the nursery to refill the machine.";
+  if (entry.steps.includes("espresso"))
+    return "Keep holding your action key until you hear the espresso machine ding.";
+  return "Add toppings in the order shown. Tap once for each one.";
+}
+function cookbookSpread(entry, reached) {
+  const locked = entry.day > reached, section = entry.seed ? "Saps · Nursery" : "Sips · Café";
+  const day = DAYS[Math.max(1, reached) - 1];
+  let instructions;
+  if (locked) {
+    instructions = `<div class="discovery">${artTag("gift" + (entry.day - 1), 148)}
+      <h2>Discover on Day ${entry.day}</h2>
+      <p>${DAYS[entry.day - 1].title}</p></div>`;
+  } else {
+    const steps = entry.seed ?
+        [["bin" + entry.seed, "Seed bin", "Grab a " + entry.name + " seed."], ...treeSteps(day)] :
+        recipeSteps(entry, day);
+    instructions = `<h2>${entry.seed ? "Grow & deliver" : "Make & serve"}</h2>
+      ${guideSteps(steps)}
+      <div class="cookbook-tip"><strong>${entry.seed ? "Fir" : "Minty"}’s tip</strong> · ${cookbookTip(entry, day)}</div>`;
+  }
+  return `<section class="portrait${locked ? " locked" : ""}">
+    <span class="ribbon">${section}</span>
+    <div class="medallion">${artTag(entry.sprite, 204)}</div>
+    <h2>${locked ? (entry.seed ? "Mystery tree" : "Mystery drink") : entry.name}</h2>
+    <span>${locked ? "Still to discover" : "Discovered on Day " + entry.day}</span>
+  </section><section class="shop-guide">${instructions}</section>`;
+}
+scenes.cookbook = {
+  enter() {
+    const back = () => go("menu");
+    this.reached = Save.data.started ? Math.min(Save.data.nextDay, DAYS.length) : 0;
+    const found = entries => entries.filter(entry => entry.day <= this.reached).length;
+    const trees = Object.values(TREES);
+    shell(
+        `<section class="paper cookbook">
+          <header><h1>Recipe Book</h1>
+            <span>${found(drinkPages)}/${drinkPages.length} drinks &nbsp; · &nbsp; ${found(trees)}/${trees.length} trees</span>
+          </header>
+          <div class="spread" aria-live="polite"></div>
+          <footer><span class="page-number"></span><div data-options></div></footer>
+        </section>`,
+        [option("Main menu", back),
+         option("Go to Saps", () => this.show(this.page < drinkPages.length ? drinkPages.length : 0)),
+         option("← Previous", () => this.show(this.page - 1)),
+         option("Next →", () => this.show(this.page + 1))], back, 3);
+    this.show(0);
+  },
+  show(page) {
+    const spread = ui.querySelector(".spread");
+    const forward = page > this.page;
+    const turning = spread.childElementCount > 0;
+    this.page = page;
+    spread.innerHTML = cookbookSpread(cookbookPages[page], this.reached);
+    paintTags();
+    if (turning && !settings().reduceMotion) {
+      const leaf = forward ? spread.firstElementChild : spread.lastElementChild;
+      leaf.animate([{transform: "rotateY(" + (forward ? 78 : -78) + "deg)"},
+                    {transform: "none"}], {duration: 240, easing: "ease-out"});
+    }
+    ui.querySelector(".page-number").textContent = "Page " + (page + 1) + " of " + cookbookPages.length;
+    const [, jump, previous, next] = menuState.buttons;
+    jump.querySelector("strong").textContent = page < drinkPages.length ? "Go to Saps" : "Go to Sips";
+    previous.disabled = page === 0;
+    next.disabled = page === cookbookPages.length - 1;
+    if (menuState.buttons[menuState.selected].disabled)
+      highlight(next.disabled ? 2 : 3, false);
+  },
+  update() {
+    if (edge("ArrowLeft", "KeyA"))
+      menuState.buttons[2].click();
+    else if (edge("ArrowRight", "KeyD"))
+      menuState.buttons[3].click();
+    else
+      navigate();
+  },
+  render: backgroundScene
+};
 function windGuide() {
   return `<section class="wind-guide">
     <h2>Wind pushes both elves</h2>
@@ -602,8 +694,9 @@ function windGuide() {
 scenes.intro = {
   enter() {
     const d = DAYS[dayNumber - 1];
-    const recipe = d.drinks.map(id => DRINKS[id]).find(r => r.day === d.day);
-    const guides = (recipe ? recipeGuide(recipe, d) : "") + treeGuide(d) + (d.wind ? windGuide() : "");
+    const recipe = d.newRecipe;
+    const guides = (recipe ? shopGuide("recipe", "Sips · New recipe", recipe.name, recipeSteps(recipe, d)) : "") +
+        treeGuide(d) + (d.wind ? windGuide() : "");
     music(d.music);
     card(
         d.title,
@@ -611,9 +704,11 @@ scenes.intro = {
             "<p class=\"verse\">On the " + ORDINALS[dayNumber - 1] +
             " day of Christmas,<br>my true love gave to me…</p></div><p>" + d.news + "</p>" +
             (guides ? '<div class="shop-guides">' + guides + '</div>' : "") +
+            (recipe ? '<div class="recipe-hint">During play, press <kbd>R</kbd> for recipes. Both shops pause while you read!</div>' : "") +
             "<p class=\"meta\">Day " + d.day + " &nbsp; · &nbsp; " + d.time +
             " seconds &nbsp; · &nbsp; " + d.stars[0] + " coins for a star</p>",
-        [option("Open the shops", () => go("countdown"), "✦", true, "Press either action key")],
+        [option("Open the shops", () => Save.canWearHats(d) ? go("hats") : startShift(),
+                "✦", true, "Press either action key")],
         {className: guides ? "shop-intro" : "wide", back: () => go("menu")});
     if (d.wind) {
       const [warning, gust] = ui.querySelectorAll(".wind-guide canvas");
@@ -634,15 +729,50 @@ scenes.intro = {
   },
   render: backgroundScene
 };
+function startShift(hats = false) {
+  Game.world = new World(DAYS[dayNumber - 1], settings().swapSides, hats);
+  go("countdown");
+}
+function hatOffer(day) {
+  return `<div class="hat-offer">
+    ${artTag("hat-elf0-front-0-0", 90)}
+    <div><h3>Reggie’s lucky chicken hats</h3>
+    Wear them together for a first star at<br>
+    <strong>${hatGoal(day)} coins</strong> instead of ${day.stars[0]}.</div>
+    ${artTag("hat-elf1-front-0-0", 90)}
+  </div>`;
+}
+function retryChoices(day, returning = false) {
+  const hats = Save.canWearHats(day);
+  return [
+    ...(hats ? [option("Wear the chicken hats!", () => startShift(true), "✦")] : []),
+    option(returning ? "Play normally" : hats ? "Try again normally" : "Try again", () => startShift()),
+    option("Main menu", () => go("menu"))
+  ];
+}
+scenes.hats = {
+  enter() {
+    const day = DAYS[dayNumber - 1];
+    card("Day " + dayNumber + " · Choose your hats", hatOffer(day), retryChoices(day, true),
+         {back: () => go("menu")});
+  },
+  update: navigate,
+  render: backgroundScene
+};
 scenes.countdown = {
   enter() {
-    Game.world = new World(DAYS[dayNumber - 1], settings().swapSides);
     const w = Game.world;
     music(w.left <= CLOSING_SOON_SECONDS ? w.day.panicMusic : w.day.music);
     AudioEngine.play("countdown");
     this.value = 3
   },
   update() {
+    if (edge("KeyR")) {
+      returnScene = bookFrom = "countdown";
+      pauseAge = Game.age;
+      go("book");
+      return;
+    }
     const n = Math.ceil(3 - Game.age);
     if (n < this.value) {
       this.value = n;
@@ -850,6 +980,12 @@ function treeCards(day) {
     ${guideSteps(treeSteps(day))}
   </section>`;
 }
+function closeBook() {
+  if (bookFrom === "countdown")
+    resumeGame();
+  else
+    go(bookFrom);
+}
 scenes.book = {
   enter() {
     const d = Game.world.day;
@@ -860,14 +996,16 @@ scenes.book = {
                     (t.ornament ? "star " : "") + TREES[t.tree].name);
     card(
         "Recipe cards",
+        '<div class="book-paused">Both shops are paused. Take your time!</div>' +
         `<div class="recipes">${drinkCards(d)}${treeCards(d)}</div>` +
             (d.combos ? "<h3>Combos · Either item first. Serve drinks at the window or dock. Deliver trees at the dock.</h3>" : "") +
             (orders.length ? `<div class="combo-list">${orders.map(order => `<div>${order}</div>`).join("")}</div>` : ""),
-        [option("Back", () => go(bookFrom))], {className: "book-paper", back: () => go(bookFrom)});
+        [option(bookFrom === "pause" ? "R · Back to pause" : "R · Return to your shops", closeBook)],
+        {className: "book-paper", back: closeBook});
   },
   update() {
     if (edge("KeyR"))
-      go(bookFrom);
+      closeBook();
     else
       navigate()
   },
@@ -876,6 +1014,10 @@ scenes.book = {
 scenes.results = {
   enter() {
     const w = Game.world, n = w.stars();
+    // Save at the result so closing during the celebration also preserves the win.
+    const previousNextDay = Save.data.nextDay;
+    Save.recordResult(w.day, w.coins, n);
+    this.unlockedNextDay = Save.data.nextDay > previousNextDay && Save.data.nextDay <= DAYS.length;
     if (n > 0 && dayNumber === 12)
       music("credits");
     else
@@ -888,12 +1030,12 @@ scenes.results = {
         "<p class=\"meta\">Day " + dayNumber + " · " + w.day.title +
             "</p><div class=\"result-stars\" aria-label=\"" + n +
             " stars\">☆☆☆</div><p class=\"score\">" + w.coins + " coins</p><div class=\"guests\">" +
-            guests.map(i => artTag("guest" + i, 60)).join("") + "</div><p>" +
-            (n ? w.served.length + " happy guests. A gift is waiting for you!" :
-                 "The guests need a little more cheer! Aim for " + w.day.stars[0] + " coins together.") +
-            "</p>",
+            guests.map(i => artTag("guest" + i, 60)).join("") + "</div>" +
+            (n ? "<p>" + w.served.length + " happy guests. A gift is waiting for you!</p>" :
+             Save.canWearHats(w.day) ? hatOffer(w.day) :
+             "<p>The guests need a little more cheer! Aim for " + w.goals[0] + " coins together.</p>"),
         n ? [option("Unwrap your gift", () => go("gift"), "", true)] :
-            [option("Try again", () => go("countdown")), option("Main menu", () => go("menu"))]);
+            retryChoices(w.day));
     if (n)
       startReadingHold();
   },
@@ -911,18 +1053,10 @@ scenes.results = {
 };
 scenes.gift = {
   enter() {
-    rewardSaved = false;
-    this.unlockedNextDay = false;
+    this.unlockedNextDay = scenes.results.unlockedNextDay;
     AudioEngine.play("gift_reveal")
   },
   update() {
-    if (Game.age >= 2.4 && !rewardSaved) {
-      const w = Game.world;
-      const previousNextDay = Save.data.nextDay;
-      Save.complete(w.day, w.coins, w.stars());
-      this.unlockedNextDay = Save.data.nextDay > previousNextDay && Save.data.nextDay <= DAYS.length;
-      rewardSaved = true
-    }
     if (Game.age >= 3.4) {
       if (dayNumber === 12)
         go("finale");

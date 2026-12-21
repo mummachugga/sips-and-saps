@@ -29,6 +29,11 @@ const KEY_NAMES = {
   KeyK: "K"
 };
 const CLOSING_SOON_SECONDS = 30;
+const LAST_PAIR_SECONDS = 12;
+const HAT_FAILURES = 3;
+function hatGoal(day) {
+  return Math.round(day.stars[0] * .7 / 5) * 5;
+}
 const WIND_WARNING_SECONDS = 2;
 const MAP = [
   "#####################", "#U=K=E=M==#=B=B=B===#", "#T........#.........#", "#T........#.P..P..P.#",
@@ -83,15 +88,15 @@ const ORDINALS = [
 ];
 const DAYS = [
   [
-    "A Partridge in a Pear Tree", 90, 18, 24, 80, [40, 70, 90],
+    "A Partridge in a Pear Tree", 90, 21, 24, 80, [40, 70, 90],
     "Brew hot cocoa and grow spruce trees for your first guests."
   ],
   [
-    "Two Turtle Doves", 90, 16, 22, 75, [50, 85, 115],
+    "Two Turtle Doves", 90, 19, 22, 75, [50, 85, 115],
     "Add marshmallows to cocoa and grow snowy Frost Firs."
   ],
   [
-    "Three French Hens", 90, 15, 20, 70, [60, 95, 130],
+    "Three French Hens", 90, 17, 20, 70, [60, 95, 130],
     "Set a spare cup by the kettle while your partner grows the next tree."
   ],
   [
@@ -139,10 +144,12 @@ const DAYS = [
     title,
     time,
     orderGap: [min, max],
+    paired: day <= 3,
     patience,
     stars,
     news,
     drinks,
+    newRecipe: drinks.map(id => DRINKS[id]).find(recipe => recipe.day === day),
     gift: GIFTS[i],
     trees: Object.keys(TREES).filter(k => TREES[k].day <= day),
     pots: Math.min(6, 3 + Math.floor(i / 2)),

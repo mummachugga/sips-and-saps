@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS = {
 };
 function freshSave(settings = {}) {
   return {
-    version: 1, updatedAt: null, started: false, nextDay: 1, days: {}, gifts: [],
+    version: 1, updatedAt: null, started: false, nextDay: 1, days: {}, gifts: [], failures: {},
         settings: {...DEFAULT_SETTINGS, ...settings}
   }
 }
@@ -51,6 +51,11 @@ const Save = {
         data.nextDay++;
       }
       data.started = typeof obj.started === "boolean" ? obj.started : true;
+      for (const {day} of DAYS) {
+        const count = obj.failures?.[day];
+        if (data.started && day <= data.nextDay && Number.isInteger(count) && count > 0)
+          data.failures[day] = Math.min(count, HAT_FAILURES);
+      }
       data.updatedAt = obj.updatedAt;
       this.data = data;
     } catch {
@@ -78,10 +83,21 @@ const Save = {
     if (typeof AudioEngine !== "undefined")
       AudioEngine.volume()
   },
-  complete(day, coins, stars) {
-    if (stars < 1 || day.day > this.data.nextDay)
+  canWearHats(day) {
+    return this.data.failures[day.day] >= HAT_FAILURES;
+  },
+  recordResult(day, coins, stars) {
+    if (day.day > this.data.nextDay)
       return;
     const d = this.data, old = d.days[day.day];
+    if (stars < 1) {
+      if (!this.canWearHats(day)) {
+        d.failures[day.day] = (d.failures[day.day] || 0) + 1;
+        this.write();
+      }
+      return;
+    }
+    delete d.failures[day.day];
     d.started = true;
     d.days[day.day] = {best: Math.max(old?.best || 0, coins), stars: Math.max(old?.stars || 0, stars)};
     if (!d.gifts.includes(day.gift))
