@@ -199,7 +199,8 @@ function clickAnywhere(action) {
 }
 scenes.loading = {
   enter() {
-    prepareArt();
+    if (!Art.total)
+      prepareArt();
     clickAnywhere(() => {
       slide++;
       slideAge = 0
@@ -319,12 +320,38 @@ function menuPoster() {
 scenes.menu = {
   enter(previousScene) {
     Game.world = null;
+    if (Game.phone !== phoneScreen.matches) {
+      Game.phone = phoneScreen.matches;
+      stage.classList.toggle("phone", Game.phone);
+      resize()
+    }
+    if (!Game.phone && !Art.ready) {
+      go("loading");
+      return
+    }
     music("menu");
+    const story = option("Story", () => go("story"), "book");
+    const musicPlayer = option("Music Player", () => go("musicPlayer"), "♫");
+    const credits = option("Credits", () => go("credits"), "✧");
+    if (Game.phone) {
+      shell(`<section class="menu-paper">
+        <div class="phone-poster">
+          <img src="${CREDITS.splash}" alt="Sips &amp; Saps">
+          <p>Two little shops. One big Christmas.</p>
+        </div>
+        <div>
+          <h1>Main menu</h1>
+          <p class="computer-warning">Must play on a computer!</p>
+          <div data-options class="menu-list"></div>
+        </div>
+      </section>`, [story, musicPlayer, credits]);
+      return
+    }
     const d = Save.data;
     shell(
         "<section class=\"menu-paper\"><div class=\"menu-ornament\">✦</div><h1>Main menu</h1><div data-options class=\"menu-list\"></div></section>",
         [
-          option("Story", () => go("story"), "book"),
+          story,
           option(
               "New Game",
               () => {
@@ -343,8 +370,7 @@ scenes.menu = {
                           "No saved game yet"),
           option("Recipe Book", () => go("cookbook"), "book"),
           option("Sound Settings", () => go("sound"), "♪"),
-          option("Music Player", () => go("musicPlayer"), "♫"),
-          option("Credits", () => go("credits"), "✧")
+          musicPlayer, credits
         ], null, previousScene === "story" ? 0 : previousScene === "cookbook" ? 3 : 1);
     if (Save.bad)
       notice("This save could not be read. Choose New Game for a fresh start.", 5500);
@@ -372,6 +398,7 @@ scenes.story = {
         `<section class="paper story-paper" aria-label="The First Pass">
           <div class="story-heading"><h1>The First Pass</h1><span class="story-count" role="status"></span></div>
           <div class="story-art"><div class="story-row"><img src="assets/the-first-pass.png" alt="" draggable="false"></div></div>
+          ${Game.phone ? '<p class="story-caption"></p>' : ""}
           <div class="story-actions" data-options></div>
         </section>`,
         [option("Main menu", back), option("Previous", () => this.show(this.page - 1)),
@@ -380,14 +407,17 @@ scenes.story = {
     this.image = this.row.querySelector("img");
     this.row.onclick = () => menuState.buttons[2].click();
     this.show(0);
-    menuState.buttons[2].focus();
+    menuState.buttons[2].focus({preventScroll: true});
   },
   show(page) {
     this.page = page;
     const {top, bottom, description} = storyPages[page];
     this.row.style.aspectRatio = "1024 / " + (bottom - top);
     this.image.style.transform = "translateY(-" + (100 * top / 1536) + "%)";
-    this.image.alt = description;
+    if (Game.phone)
+      ui.querySelector(".story-caption").textContent = description;
+    else
+      this.image.alt = description;
     ui.querySelector(".story-count").textContent = "Page " + (page + 1) + " of " + storyPages.length;
     const previous = menuState.buttons[1], next = menuState.buttons[2];
     previous.disabled = page === 0;
@@ -1154,6 +1184,19 @@ scenes.credits = {
   lineSpacing: 46,
   enter(previousScene) {
     music("credits");
+    if (Game.phone) {
+      const back = () => go("menu");
+      card("Sips &amp; Saps", `
+        <p class="verse">A Christmas co-op</p>
+        <h3>Minty &amp; Fir</h3>
+        <p>Created by ${CREDITS.creator}<br>A ${CREDITS.studio} Game</p>
+        ${this.aiCredits.map(line => `<p>${line}</p>`).join("")}
+        <p>${CREDITS.testerThanks}</p>
+        <img src="${CREDITS.logo}" alt="${CREDITS.studio}">
+        <p class="verse">${CREDITS.dedication.join("<br>")}</p>`,
+        [option("Main menu", back)], {className: "credits-paper", back});
+      return
+    }
     const lastCreditY = this.aiCreditY + (this.aiCredits.length - 1) * this.lineSpacing;
     this.testerThanksY = lastCreditY + 106;
     this.logoOffset = this.testerThanksY + 180;

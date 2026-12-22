@@ -168,3 +168,54 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 }
 @keyframes return-pulse { 50% { opacity:.65 } }
 
+/* Phone menus use the viewport directly, independently of the 1280 × 720 game. */
+#stage.phone { inset:0; width:100%; height:100%; background:radial-gradient(ellipse at top,#416953,#193b32); font-size:17px }
+.phone #game { display:none }
+.phone #interface { display:flex; flex-direction:column; overflow-y:auto; pointer-events:auto; padding:18px 14px; touch-action:pan-y pinch-zoom }
+.phone .paper,.phone .menu-paper { position:static; transform:none; flex:none; margin:auto; width:min(100%,440px); max-height:none; padding:18px }
+.phone h1 { font-size:30px; margin:0 0 8px }
+.phone .choice { min-height:48px; padding:8px 12px; gap:8px; touch-action:manipulation }
+.phone .choice strong { font-size:20px }
+.phone .menu-list { gap:10px; margin-top:16px }
+.phone-poster img { display:block; width:100%; aspect-ratio:16/9; border:2px solid #ad8758; border-radius:8px }
+.phone-poster p { margin:10px 0 20px; color:#775943; font:italic 17px Georgia,serif }
+.computer-warning { color:var(--red); font-weight:bold }
+
+.phone .story-paper { width:min(100%,720px); padding:16px 12px }
+.phone .story-heading h1 { font-size:clamp(19px,6vw,23px); margin:0 }
+.phone .story-count { font-size:clamp(14px,4vw,16px); white-space:nowrap }
+.phone .story-art { height:auto }
+.phone .story-caption { text-align:left; font-size:17px; line-height:1.45; margin:14px 4px }
+.phone .story-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.phone .story-actions .choice { min-width:0; text-align:center; padding:6px }
+.phone .story-actions .choice:first-child { grid-column:1/-1; grid-row:2; margin:0 }
+.phone .story-actions .arrow { display:none }
+
+.phone .music-paper { grid-template-columns:1fr; gap:14px }
+.phone .record-art { width:130px; height:100px }
+.phone .disc { width:94px; height:94px }
+.phone .sleeve { width:92px; height:92px; border-width:3px }
+.phone .playback-status { margin:14px 0 0; font-size:18px }
+.phone .song-list { grid-template-columns:1fr 1fr; gap:7px; border:0; padding:0 }
+.phone .song-list .choice { gap:4px; padding:5px }
+.phone .song-list .choice strong { font-size:16px }
+.phone .song-list .choice:last-child { grid-column:1/-1; margin-top:4px }
+.phone .credits-paper p { font-size:16px }
+.phone .credits-paper .verse { font-size:19px }
+.phone .credits-paper img { width:100px }
+@media (min-width:550px) and (orientation:landscape) {
+  .phone #interface { padding:12px 14px }
+  .phone .menu-paper,.phone .music-paper { width:min(100%,800px); display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:center; padding:14px }
+  .phone-poster p { margin-bottom:0 }
+  .phone .story-paper { width:min(100%,880px); display:grid; grid-template-columns:1.5fr 1fr; align-items:center; column-gap:12px }
+  .phone .story-heading { grid-column:1/-1 }
+  .phone .story-art { grid-row:2/4 }
+  .phone .story-caption { margin:0; font-size:16px }
+  .phone .story-actions .choice strong { font-size:17px }
+  .phone .music-paper { grid-template-columns:28% 1fr }
+  .phone .record-panel h1 { font-size:24px }
+}
+@media (min-width:720px) and (orientation:landscape) {
+  .phone .song-list { grid-template-columns:repeat(3,1fr) }
+}
+

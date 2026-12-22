@@ -21,6 +21,7 @@ const input = {
 };
 const Game = {
   scene: "boot",
+  phone: false,
   age: 0,
   world: null,
   hints: true,
@@ -33,6 +34,7 @@ const Game = {
     this.age = 0;
     this.transition = 0.16;
     ui.replaceChildren();
+    ui.scrollTop = 0;
     input.flush();
     this.scenes[name]?.enter?.(previousScene)
   },
@@ -48,6 +50,10 @@ const Game = {
   }
 };
 function resize() {
+  if (Game.phone) {
+    stage.style.transform = "none";
+    return
+  }
   const scale = Math.min(innerWidth / 1280, innerHeight / 720), ratio = scale * (devicePixelRatio || 1);
   stage.style.transform = "scale(" + scale + ")";
   canvas.width = Math.max(1, Math.round(1280 * ratio));
