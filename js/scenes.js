@@ -384,11 +384,14 @@ scenes.menu = {
   },
   render: menuPoster
 };
-// Crop at the cream gutters in the 1024 × 1536 comic so the two middle panels stay together.
+// Crop both 1024 × 1536 sheets at the cream gutters, keeping the planning panels together.
 const storyPages = [
-  {top: 0, bottom: 554, description: "Minty and Fir discover an empty shop. Minty says, “Room for a cocoa counter.” Fir says, “And look at the light for my spruces!”"},
-  {top: 554, bottom: 1078, description: "Minty points to their sketch. “What if we shared it?” Fir says, “Leave a doorway here!” Together they set a wooden crate in the arch."},
-  {top: 1078, bottom: 1536, description: "On opening morning, Minty slides a cup across the crate. “First cocoa, coming through!” Fir welcomes a partridge. “Careful. It’s hot.”"}
+  {sheet: 0, top: 0, bottom: 554, description: "Minty and Fir discover an empty shop. Minty says, “Room for a cocoa counter.” Fir says, “And look at the light for my spruces!”"},
+  {sheet: 0, top: 554, bottom: 1078, description: "Minty points to their sketch. “What if we shared it?” Fir says, “Leave a doorway here!” Together they set a wooden crate in the arch."},
+  {sheet: 1, top: 0, bottom: 523, description: "Fir waters a magic seed in her pot. A tiny spruce sprouts in a swirl of golden sparks. “Take your time, little one.”"},
+  {sheet: 1, top: 523, bottom: 1025, description: "An empty cup waits on the counter. Minty watches the coffee drip into the pot. “Drip faster!”"},
+  {sheet: 0, top: 1078, bottom: 1536, description: "On opening morning, Minty slides a cup across the crate. “First coffee, coming through!” Fir welcomes a partridge. “Careful. It’s hot.”"},
+  {sheet: 1, top: 1025, bottom: 1536, description: "Outside the window, a line of customers winds through the snow. Minty asks, “Who did you tell?” Fir replies, “Just the bird!”"}
 ];
 scenes.story = {
   enter() {
@@ -397,27 +400,32 @@ scenes.story = {
     shell(
         `<section class="paper story-paper" aria-label="The First Pass">
           <div class="story-heading"><h1>The First Pass</h1><span class="story-count" role="status"></span></div>
-          <div class="story-art"><div class="story-row"><img src="assets/the-first-pass.png" alt="" draggable="false"></div></div>
+          <div class="story-art"><div class="story-row">
+            <img src="assets/the-first-pass.png" alt="" draggable="false">
+            <img src="assets/the-first-pass-opening.png" alt="" draggable="false" hidden>
+          </div></div>
           ${Game.phone ? '<p class="story-caption"></p>' : ""}
           <div class="story-actions" data-options></div>
         </section>`,
         [option("Main menu", back), option("Previous", () => this.show(this.page - 1)),
          option("Next page", () => this.advance())], back, 2);
     this.row = ui.querySelector(".story-row");
-    this.image = this.row.querySelector("img");
+    this.sheets = this.row.querySelectorAll("img");
     this.row.onclick = () => menuState.buttons[2].click();
     this.show(0);
     menuState.buttons[2].focus({preventScroll: true});
   },
   show(page) {
     this.page = page;
-    const {top, bottom, description} = storyPages[page];
+    const {sheet, top, bottom, description} = storyPages[page];
+    this.sheets.forEach((image, i) => image.hidden = i !== sheet);
+    const image = this.sheets[sheet];
     this.row.style.aspectRatio = "1024 / " + (bottom - top);
-    this.image.style.transform = "translateY(-" + (100 * top / 1536) + "%)";
+    image.style.transform = "translateY(-" + (100 * top / 1536) + "%)";
     if (Game.phone)
       ui.querySelector(".story-caption").textContent = description;
     else
-      this.image.alt = description;
+      image.alt = description;
     ui.querySelector(".story-count").textContent = "Page " + (page + 1) + " of " + storyPages.length;
     const previous = menuState.buttons[1], next = menuState.buttons[2];
     previous.disabled = page === 0;
