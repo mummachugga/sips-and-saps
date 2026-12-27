@@ -1186,9 +1186,10 @@ scenes.finale = {
 scenes.credits = {
   startY: 620,
   scrollSpeed: 71,
+  conceptCredit: "Game concept, name, and ideas by " + CREDITS.creator,
   aiCreditY: 566,
   aiCredits: [
-    "Game development assisted by ChatGPT.",
+    "Game built by ChatGPT (AI).",
     "Artwork and music generated using ChatGPT and Google Gemini.",
     "Selected music tracks edited by " + CREDITS.creator + "."
   ],
@@ -1200,7 +1201,7 @@ scenes.credits = {
       card("Sips &amp; Saps", `
         <p class="verse">A Christmas co-op</p>
         <h3>Minty &amp; Fir</h3>
-        <p>Created by ${CREDITS.creator}<br>A ${CREDITS.studio} Game</p>
+        <p>A ${CREDITS.studio} Game<br>${this.conceptCredit}</p>
         ${this.aiCredits.map(line => `<p>${line}</p>`).join("")}
         <p>${CREDITS.testerThanks}</p>
         <img src="${CREDITS.logo}" alt="${CREDITS.studio}">
@@ -1241,8 +1242,8 @@ scenes.credits = {
     label(ctx, "Minty & Fir", 640, y + 192, 34, CREAM, "center", "bold", serif);
     sprite(ctx, "elf0-front-0-0", 565, y + 292, 108);
     sprite(ctx, "elf1-front-0-0", 712, y + 292, 108);
-    label(ctx, "Created by " + CREDITS.creator, 640, y + 428, 34, CREAM, "center", "bold", serif);
-    label(ctx, "A " + CREDITS.studio + " Game", 640, y + 484, 30, GOLD, "center", "normal", serif);
+    label(ctx, "A " + CREDITS.studio + " Game", 640, y + 428, 30, GOLD, "center", "normal", serif);
+    label(ctx, this.conceptCredit, 640, y + 484, 34, CREAM, "center", "bold", serif, 1080);
     this.aiCredits.forEach((line, i) => {
       label(ctx, line, 640, y + this.aiCreditY + i * this.lineSpacing, 28, CREAM, "center", "normal", serif, 1080);
     });
