@@ -30,9 +30,10 @@ const KEY_NAMES = {
 };
 const CLOSING_SOON_SECONDS = 30;
 const LAST_PAIR_SECONDS = 12;
-const HAT_FAILURES = 3;
+const HAT_FAILURES = 2;
 function hatGoal(day) {
-  return Math.round(day.stars[0] * .7 / 5) * 5;
+  const factor = day.difficulty === "hard" || day.difficulty === "finale" ? .5 : .7;
+  return Math.round(day.stars[0] * factor);
 }
 const WIND_WARNING_SECONDS = 2;
 const MAP = [
@@ -137,7 +138,7 @@ const DAYS = [
   ]
 ].map(([title, time, min, max, patience, stars, news], i) => {
   const day = i + 1;
-  const music = day === 12 ? "finale" : day >= 9 ? "hard" : day >= 4 ? "mid" : "easy";
+  const difficulty = day === 12 ? "finale" : day >= 9 ? "hard" : day >= 4 ? "mid" : "easy";
   const drinks = Object.keys(DRINKS).filter(k => DRINKS[k].day <= day && day <= (DRINKS[k].lastDay ?? Infinity));
   return {
     day,
@@ -160,8 +161,9 @@ const DAYS = [
     milk: day >= 8,
     waves: day >= 9,
     wind: day >= 11,
-    music,
-    panicMusic: "panic-" + music
+    difficulty,
+    music: difficulty,
+    panicMusic: "panic-" + difficulty
   };
 });
 // DECISION: small silent MP3s reserve the slots. Replacing one enables music without a code change.

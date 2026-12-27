@@ -110,7 +110,8 @@ kbd { font:bold 20px "Trebuchet MS",sans-serif; background:#fff8e9; border:1px s
 .choice.reading::after { content:""; position:absolute; bottom:0; left:0; width:100%; height:5px; background:#54745a; transform:scaleX(var(--read-progress,0)); transform-origin:left }
 .choice.reading:disabled .arrow { visibility:visible; font:bold 19px "Trebuchet MS",sans-serif; color:var(--pine) }
 .grid-days { display:grid; grid-template-columns:repeat(4,1fr); gap:11px }
-.day-slot { display:grid; justify-items:center; font-size:21px; padding:5px }
+.day-slot { position:relative; display:grid; justify-items:center; font-size:21px; padding:5px }
+.day-slot [data-sprite="chicken-hat"] { position:absolute; inset:-5px 2px auto auto; transform:rotate(12deg) }
 .day-slot:disabled canvas { filter:grayscale(1) brightness(.5); opacity:.38 }
 .pause-paper { width:658px; padding:24px 45px }
 .pause-paper .actions { grid-template-columns:1fr 1fr; max-width:none; gap:12px }

@@ -276,7 +276,8 @@ function drawPlayer(c, p, w, time) {
     sprite(
         c, "eq" + ({espresso: "work", ornament: "bench"}[p.tool] || p.tool), x + p.fx * 16,
         y - 8 + Math.sin(time * 13) * 2, 29);
-  const [tx, ty] = p.target(), s = w.station(p);
+  const s = w.station(p);
+  const [tx, ty] = s ? [s.x, s.y] : p.target();
   box(c, tx * 48 + 3, TOP + ty * 48 + 3, 42, 42, 8, null, color, 2.5);
   const action = s?.prompt(p);
   if (action) {
@@ -530,6 +531,12 @@ function renderWorld(w) {
   c.drawImage(w.backdrop, 0, TOP);
   if (w.windWarned)
     drawWind(c, w);
+  for (const tile of w.floor.values()) {
+    if (!tile.item) continue;
+    const x = (tile.x + .5) * TILE, y = TOP + (tile.y + .5) * TILE;
+    blob(c, x, y + 13, 16, 5, "#593d3144", null);
+    sprite(c, itemSprite(tile.item), x, y - 2, 44);
+  }
   const milkMachines = [];
   let cart, cinnamon;
   for (const s of w.stations.values()) {
@@ -594,6 +601,8 @@ function renderWorld(w) {
   for (const p of w.players) {
     const s = w.station(p);
     const action = s?.prompt(p);
+    if (action === "Drop" && Math.hypot(p.vx, p.vy) > .3)
+      continue;
     if (Game.hints && (action || (!s && w.day.day === 1 && w.elapsed < 7)))
       drawActionHint(c, p, action);
   }

@@ -186,6 +186,13 @@ function serveHint(s, p) {
 }
 const STATIONS = {
   counter: counterDef,
+  floor: {
+    ...counterDef,
+    name: "Floor",
+    action: (s, p) => s.item ? (!p.held && "Pick up") : (p.held && "Drop"),
+    hint: (s, p) => s.item && p.held ? "Choose an empty floor tile" :
+        s.item ? "Pick up " + itemName(s.item) : "Drop " + itemName(p.held) + " on the floor"
+  },
   pass: {...counterDef, name: "The Pass"},
   cups: supplyDef("Cup stack", cup, "cup_take"),
   seeds: {
@@ -478,7 +485,11 @@ function buildStations(world) {
   if (d.milk)
     add(12, 10, "cart");
   MAP.forEach((row, y) => [...row].forEach((ch, x) => {
-    if (ch === "." || ch === "#")
+    if (ch === ".") {
+      world.floor.set(stationKey(x, y), new Station(world, x, y, "floor"));
+      return;
+    }
+    if (ch === "#")
       return;
     let type = ({
                  U: "cups",

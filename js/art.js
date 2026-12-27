@@ -489,6 +489,7 @@ function cacheSprite(key, draw, size = 115) {
   });
 }
 function prepareArt() {
+  cacheSprite("chicken-hat", g => local(g, 0, 31, 1, c => chickenHat(c, "front")));
   for (const side of [0, 1])
     for (const face of ["front", "left", "right", "back"])
       for (const blink of [0, 1])

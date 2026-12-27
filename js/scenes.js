@@ -486,7 +486,7 @@ function setup() {
                     (side ? "Fir" : "Minty") + "</h3><p>" + controlLine(id) + "</p></div>";
               })
               .join("") +
-          "</div>",
+          "</div><p>Face an open floor tile and tap your action key to drop an item. Either elf can pick it up.</p>",
       [
         option(
             "Start Day 1",
@@ -527,8 +527,9 @@ scenes.select = {
         [], () => go("menu"));
     const grid = ui.querySelector(".grid-days");
     for (const d of DAYS) {
-      const locked = d.day > Save.data.nextDay, stars = Save.data.days[d.day]?.stars || 0,
-            b = document.createElement("button");
+      const locked = d.day > Save.data.nextDay, record = Save.data.days[d.day];
+      const stars = record?.stars || 0, hat = record?.chickenHats;
+      const b = document.createElement("button");
       b.className = "day-slot";
       b.disabled = locked;
       let status = "Up next";
@@ -538,9 +539,11 @@ scenes.select = {
         status = "★".repeat(stars) + "☆".repeat(3 - stars);
       else if (newlyUnlocked && d.day === lastOpenDay)
         status = "Just unlocked!";
-      b.innerHTML = artTag("gift" + (d.day - 1), 57) + "<span>Day " + d.day + "</span><small>" + status + "</small>";
-      b.setAttribute("aria-label", "Day " + d.day + ", " + (stars ? stars + " of 3 stars" : status));
-      b.title = d.title;
+      b.innerHTML = artTag("gift" + (d.day - 1), 57) + (hat ? artTag("chicken-hat", 54) : "") +
+          "<span>Day " + d.day + "</span><small>" + status + "</small>";
+      const hatLabel = hat ? " with Chicken Hat mode" : "";
+      b.setAttribute("aria-label", "Day " + d.day + ", " + (stars ? stars + " of 3 stars" + hatLabel : status));
+      b.title = d.title + (hat ? " · Won" + hatLabel : "");
       b.onclick = () => enterDay(d.day);
       b.onfocus = b.onmouseenter = () => {
         if (!locked)
@@ -1054,7 +1057,7 @@ scenes.results = {
     const w = Game.world, n = w.stars();
     // Save at the result so closing during the celebration also preserves the win.
     const previousNextDay = Save.data.nextDay;
-    Save.recordResult(w.day, w.coins, n);
+    Save.recordResult(w.day, w.coins, n, w.chickenHats);
     this.unlockedNextDay = Save.data.nextDay > previousNextDay && Save.data.nextDay <= DAYS.length;
     if (n > 0 && dayNumber === 12)
       music("credits");

@@ -165,6 +165,7 @@ class World {
     this.goals = chickenHats ? [hatGoal(day), ...day.stars.slice(1)] : day.stars;
     this.players = [new Elf(0, Number(swap)), new Elf(1, Number(!swap))];
     this.stations = new Map();
+    this.floor = new Map();
     this.events = [];
     this.particles = [];
     this.departures = [];
@@ -210,7 +211,15 @@ class World {
     return this.day.ice && ((x === 8 || x === 9) && y === 5 || (x === 11 || x === 12) && y === 7)
   }
   station(p) {
-    return this.stations.get(stationKey(...p.target()))
+    const key = stationKey(...p.target()), station = this.stations.get(key);
+    const tile = this.floor.get(key);
+    if (p.held || tile?.item)
+      return station || tile;
+    // A usable station ahead takes priority over an item at the elf's feet.
+    const underfoot = this.floor.get(stationKey(Math.floor(p.x), Math.floor(p.y)));
+    if (underfoot?.item && !station?.action(p))
+      return underfoot;
+    return station;
   }
   tick(dt) {
     this.elapsed += dt;

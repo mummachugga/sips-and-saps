@@ -86,12 +86,14 @@ test("Early pairs wait for two free slots and never slip into the final seconds"
 });
 
 test("Chicken hats change only the one-star goal for the current shift", () => {
-  const goals = [30, 35, 40, 70, 75, 90, 100, 105, 135, 150, 155, 210];
+  const goals = [28, 35, 42, 70, 77, 91, 102, 105, 98, 108, 110, 150];
   for (const [i, day] of DAYS.entries()) {
     const original = [...day.stars];
     const assisted = new World(day, true, true), normal = new World(day);
     assert.deepEqual([...assisted.goals], [goals[i], ...original.slice(1)]);
     assert.deepEqual([...normal.goals], original);
+    assisted.coins = goals[i] - 1;
+    assert.equal(assisted.stars(), 0);
     normal.coins = assisted.coins = goals[i];
     assert.equal(normal.stars(), 0);
     assert.equal(assisted.stars(), 1);
@@ -118,22 +120,48 @@ function session(storage = {}) {
   `, {
     innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {},
     matchMedia: () => ({matches: false}),
+    windBanner() {},
     AudioEngine: {track() {}, play() {}, update() {}},
     localStorage: {getItem: key => storage[key], setItem: (key, value) => storage[key] = value},
     document: {
       addEventListener() {},
-      getElementById: () => ({style: {}, replaceChildren() {}, getContext: () => ({setTransform() {}})})
+      getElementById: () => ({
+        style: {}, replaceChildren() {}, getContext: () => ({setTransform() {}}),
+        querySelectorAll: () => [{getContext() {}}, {getContext() {}}]
+      })
     }
   });
 }
 
-test("Third loss unlocks both choices across reloads and either retry until a win", () => {
+test("Every day offers chicken hats on the second loss and shows the assisted goal", () => {
+  const {Game, Save, choose, enterDay, panel, DAYS} = session();
+  Save.start(false);
+  for (const day of DAYS) {
+    enterDay(day.day);
+    choose("Open the shops");
+    Game.go("results");
+    assert.deepEqual(Array.from(panel().options, o => o.text), ["Try again", "Main menu"]);
+    choose("Try again");
+    Game.go("results");
+    const offer = panel().body;
+    choose("Wear the chicken hats!");
+    const goal = Game.world.goals[0];
+    assert.ok(offer.includes(`<strong>${goal} coins</strong> instead of ${day.stars[0]}`));
+    Game.world.coins = goal;
+    Game.go("results");
+    assert.equal(Save.data.days[day.day].stars, 1);
+    assert.equal(Save.data.days[day.day].chickenHats, true);
+    assert.equal(Save.canWearHats(day), false);
+  }
+});
+
+test("Second loss unlocks both choices across reloads and either retry until a win", () => {
   const storage = {}, first = session(storage);
   first.Save.start(true);
-  for (let i = 1; i <= 3; i++) {
+  for (let i = 1; i <= 2; i++) {
     first.startShift();
     first.Game.go("results");
-    assert.equal(first.panel().options.length, i === 3 ? 3 : 2);
+    assert.equal(first.panel().options.length, i === 2 ? 3 : 2);
   }
   const {Game, Save, choose, enterDay, panel, DAYS} = session(storage);
   enterDay(1);
@@ -147,7 +175,7 @@ test("Third loss unlocks both choices across reloads and either retry until a wi
                      ["Wear the chicken hats!", "Try again normally", "Main menu"]);
   }
   choose("Wear the chicken hats!");
-  Game.world.coins = 30;
+  Game.world.coins = 28;
   Game.go("results");
   assert.equal(Save.data.days[1].stars, 1);
   assert.equal(Save.data.nextDay, 2);
@@ -158,13 +186,41 @@ test("Third loss unlocks both choices across reloads and either retry until a wi
   assert.equal(Game.world.chickenHats, false);
 });
 
+test("Only a one-star win in hats gets a badge, and stronger wins keep it off", () => {
+  for (const [coins, hats] of [[40, false], [70, true], [90, true]]) {
+    const storage = {};
+    const {Save, startShift, Game} = session(storage);
+    Save.start(false);
+    function finish(score, wearingHats) {
+      startShift(wearingHats);
+      Game.world.coins = score;
+      Game.go("results");
+      return session(storage).Save.data.days[1];
+    }
+    // Wearing the hats counts even when the normal one-star goal is met.
+    assert.equal(finish(45, true).chickenHats, true);
+    assert.equal(finish(0, false).chickenHats, true);
+    assert.equal(finish(coins, hats).chickenHats, false);
+    assert.equal(finish(28, true).chickenHats, false);
+  }
+});
+
+test("Legacy one-star saves only get a badge below the normal goal", () => {
+  const storage = {"sipsAndSaps.save.v1": JSON.stringify({
+    version: 1, days: {1: {best: 30, stars: 1}, 2: {best: 50, stars: 1}}, gifts: []
+  })};
+  const {days} = session(storage).Save.data;
+  assert.equal(days[1].chickenHats, true);
+  assert.equal(days[2].chickenHats, false);
+});
+
 test("Old saves keep progress, failure counts stay separate and normal wins clear hats", () => {
   const storage = {"sipsAndSaps.save.v1": JSON.stringify({
     version: 1, days: {1: {best: 110, stars: 3}}, gifts: ["partridge"], started: true
   })};
   const {Save, DAYS} = session(storage);
   assert.equal(Save.data.nextDay, 2);
-  for (const day of [1, 2, 1, 2, 1]) Save.recordResult(DAYS[day - 1], 0, 0);
+  for (const day of [1, 2, 1]) Save.recordResult(DAYS[day - 1], 0, 0);
   assert.ok(Save.canWearHats(DAYS[0]));
   assert.ok(!Save.canWearHats(DAYS[1]));
   Save.recordResult(DAYS[0], 40, 1);
@@ -172,7 +228,7 @@ test("Old saves keep progress, failure counts stay separate and normal wins clea
   assert.equal(reloaded.data.days[1].best, 110);
   assert.equal(reloaded.data.days[1].stars, 3);
   assert.ok(!reloaded.canWearHats(DAYS[0]));
-  assert.equal(reloaded.data.failures[2], 2);
+  assert.equal(reloaded.data.failures[2], 1);
   reloaded.start(false);
   assert.equal(Object.keys(reloaded.data.failures).length, 0);
 });
@@ -327,6 +383,54 @@ test("Shared recipes follow outstanding drinks, including partially delivered co
   single.drink = "gingerLatte";
   assert.match(station.hint(p), /steamed milk/i);
   assert.doesNotMatch(station.hint(p), /cocoa/i);
+});
+
+test("Either elf can retrieve a floor item intact, and a second drop cannot overwrite it", () => {
+  const w = new World(DAYS[11]), [p, partner] = w.players;
+  Object.assign(partner, {x: 5.5, y: 6.5, fx: -1, fy: 0});
+  for (const item of [{kind: "cup", steps: ["espresso", "steamedMilk"]}, tree("pink", true),
+                      {kind: "jug"}, {kind: "seed", color: "blue"}]) {
+    p.held = item;
+    assert.equal(tap(w, 3, 6, 1, 0), "Drop");
+    assert.equal(p.held, null);
+    assert.equal(w.station(partner).prompt(partner), "Pick up");
+    const other = p.held = tree("green");
+    tap(w, 3, 6, 1, 0);
+    assert.equal(p.held, other);
+    input.pressed.add("KeyK");
+    frames(w, 1);
+    assert.equal(partner.held, item);
+    assert.equal(w.floor.get("4,6").item, null);
+    partner.held = null;
+  }
+});
+
+test("Elves can walk through dropped items and pick them up underfoot", () => {
+  const w = new World(DAYS[0]), p = w.players[0];
+  const item = p.held = tree("green");
+  tap(w, 3, 6, 1, 0);
+  input.held.add("KeyD");
+  frames(w, 28);
+  input.clear();
+  assert.ok(p.x > 5);
+  assert.equal(p.held, null);
+  assert.equal(tap(w, 4, 6, 1, 0), "Pick up");
+  assert.equal(p.held, item);
+  assert.equal(w.floor.get("4,6").item, null);
+});
+
+test("Floor pickups respect a usable station ahead and trash still empties cups", () => {
+  const w = new World(DAYS[0]), p = w.players[0];
+  const drink = p.held = {kind: "cup", steps: ["cocoa"]};
+  tap(w, 2, 3, 0, -1);
+  assert.equal(tap(w, 2, 2, 0, -1), "Take");
+  assert.equal(p.held.steps.length, 0);
+  assert.equal(w.floor.get("2,2").item, drink);
+  assert.equal(tap(w, 9, 9, 0, 1), "Toss");
+  assert.equal(tap(w, 2, 2, 1, 0), "Pick up");
+  assert.equal(p.held, drink);
+  assert.equal(tap(w, 9, 9, 0, 1), "Empty");
+  assert.equal(p.held.steps.length, 0);
 });
 
 test("Station feedback clears when the target or the machine changes", () => {

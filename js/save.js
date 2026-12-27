@@ -46,7 +46,10 @@ const Save = {
         if (!Number.isInteger(rec.stars) || rec.stars < 1 || rec.stars > 3 ||
             !Number.isFinite(rec.best) || rec.best < 0)
           throw Error();
-        data.days[day.day] = {stars: rec.stars, best: rec.best};
+        // Older saves only reveal an assisted win below the normal goal.
+        const chickenHats = rec.stars === 1 &&
+            (rec.chickenHats === true || (rec.chickenHats === undefined && rec.best < day.stars[0]));
+        data.days[day.day] = {stars: rec.stars, best: rec.best, chickenHats};
         data.gifts.push(day.gift);
         data.nextDay++;
       }
@@ -86,7 +89,7 @@ const Save = {
   canWearHats(day) {
     return this.data.failures[day.day] >= HAT_FAILURES;
   },
-  recordResult(day, coins, stars) {
+  recordResult(day, coins, stars, chickenHats = false) {
     if (day.day > this.data.nextDay)
       return;
     const d = this.data, old = d.days[day.day];
@@ -99,7 +102,12 @@ const Save = {
     }
     delete d.failures[day.day];
     d.started = true;
-    d.days[day.day] = {best: Math.max(old?.best || 0, coins), stars: Math.max(old?.stars || 0, stars)};
+    d.days[day.day] = {
+      best: Math.max(old?.best || 0, coins),
+      stars: Math.max(old?.stars || 0, stars),
+      // Replaying with hats can't downgrade a previous unassisted win.
+      chickenHats: chickenHats && stars === 1 && (!old || old.chickenHats)
+    };
     if (!d.gifts.includes(day.gift))
       d.gifts.push(day.gift);
     d.nextDay = Math.max(d.nextDay, day.day + 1);
