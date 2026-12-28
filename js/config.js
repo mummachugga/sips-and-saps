@@ -29,6 +29,7 @@ const KEY_NAMES = {
   KeyK: "K"
 };
 const CLOSING_SOON_SECONDS = 30;
+const TREE_SHOP_NAME = "Tinsel Grove";
 const LAST_PAIR_SECONDS = 12;
 const HAT_FAILURES = 2;
 function hatGoal(day) {
@@ -118,7 +119,7 @@ const DAYS = [
   ],
   [
     "Eight Maids a-Milking", 120, 12, 16, 55, [150, 230, 305],
-    "The eggnog tap and milk steamer each need a jug from the nursery after three uses."
+    `The eggnog tap and milk steamer each need a jug from ${TREE_SHOP_NAME} after three uses.`
   ],
   [
     "Nine Ladies Dancing", 150, 11, 15, 55, [195, 300, 395],

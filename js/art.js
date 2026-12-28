@@ -241,21 +241,26 @@ const GUEST_COLORS = [
   "#c99366", "#d9c5ad", "#edc794", "#b9b9ca", "#dda977", "#e0ddd0", "#f3e1d7", "#c5a08b", "#d4b0ba",
   "#cfa682", "#b6c8ad", "#bd987d"
 ];
-function critter(c, i) {
+function critter(c, i, face = "front") {
   const col = GUEST_COLORS[i % 12], bird = i < 4 || i === 5 || i === 6;
   if (!bird) {
     blob(c, 29, 28, 9, 13, col);
     blob(c, 69, 28, 9, 13, col)
   }
   blob(c, 50, 51, 31, 29, col);
-  blob(c, 50, 68, 22, 11, "#f6e0c2", null);
-  for (const x of [39, 60]) {
-    blob(c, x, 47, 3, 4, INK, null);
-    blob(c, x - 1, 46, 1, 1, CREAM, null)
+  if (face !== "back") {
+    c.save();
+    if (face === "right") c.translate(10, 0);
+    blob(c, 50, 68, 22, 11, "#f6e0c2", null);
+    for (const x of [39, 60]) {
+      blob(c, x, 47, 3, 4, INK, null);
+      blob(c, x - 1, 46, 1, 1, CREAM, null)
+    }
+    blob(c, 32, 55, 5, 3, "#e4a291", null);
+    blob(c, 67, 55, 5, 3, "#e4a291", null);
+    path(c, bird ? "M46 53 L56 53 L50 59Z" : "M45 53 Q50 49 55 53 L50 58Z", bird ? GOLD : INK);
+    c.restore();
   }
-  blob(c, 32, 55, 5, 3, "#e4a291", null);
-  blob(c, 67, 55, 5, 3, "#e4a291", null);
-  path(c, bird ? "M46 53 L56 53 L50 59Z" : "M45 53 Q50 49 55 53 L50 58Z", bird ? GOLD : INK);
   if (i % 3 === 0) {
     path(c, "M27 30 Q35 9 55 12 L67 27Z", RED);
     blob(c, 55, 12, 4, 4, CREAM);
@@ -500,7 +505,9 @@ function prepareArt() {
         }
   for (let i = 0; i < 12; i++) {
     cacheSprite("gift" + i, g => gift(g, i), 288);
-    cacheSprite("guest" + i, g => critter(g, i))
+    cacheSprite("guest" + i, g => critter(g, i));
+    for (const face of ["right", "back"])
+      cacheSprite(face + "Guest" + i, g => critter(g, i, face));
   }
   for (const color of Object.keys(TREES)) {
     for (const o of [0, 1]) cacheSprite("tree" + color + o, g => pine(g, color, o), o ? 115 : 256);

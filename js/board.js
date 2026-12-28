@@ -101,7 +101,7 @@ function shopBackdrop(world) {
   }));
   // Wall signs sit above the work surface and stay visible when counters are busy.
   for (const [x, name, sub, color] of [
-           [48, "Sips", "Christmas café", "#8e4942"], [535, "Saps", "Evergreen nursery", "#365d48"]]) {
+           [48, "Sips", "Christmas café", "#8e4942"], [535, "Saps", TREE_SHOP_NAME, "#365d48"]]) {
     wood(c, x, 3, 426, 40, color);
     label(c, name, x + 56, 24, 32, "#fff1d2", "center", "bold", serif);
     line(c, x + 109, 12, x + 109, 34, "#d4b37d", 1.5);
@@ -111,13 +111,11 @@ function shopBackdrop(world) {
   garland(c, 4, 2, 38);
   garland(c, 964, 2, 39);
   shopWindow(c, 4, 76);
-  shopWindow(c, 4, 397);
   wood(c, 4, 154, 39, 65, "#9c7558");
   box(c, 7, 158, 33, 56, 3, "#3f5e4f", "#d1b98d", 1.3);
   local(c, 8, 158, .34, g => mug(g, ["cocoa"]));
   for (let i = 0; i < 3; i++) line(c, 13, 194 + i * 5, 34 - i * 3, 194 + i * 5, "#e9dfc6", 1.4);
   lantern(c, 983, 121);
-  lantern(c, 983, 442);
   for (const x of [60, 120, 180, 240, 300, 360, 420]) {
     const Y = 46 + Math.sin(x * .027) * 3;
     line(c, x, Y - 3, x + 60, 46 + Math.sin((x + 60) * .027) * 3 - 3, "#6c5940", 1.3);
@@ -175,11 +173,7 @@ function shopBackdrop(world) {
             path(g, "M16 48 l26 -18 M50 62 l28 -18", null, "#fff9e6", 4)
           });
         }
-  for (const [x, caption] of [[240, "Café"], [740, "Nursery"]]) {
-    holly(c, x - 76, 552, .72);
-    label(c, caption, x, 554, 22, "#fff0d5", "center", "italic", serif);
-    holly(c, x + 77, 552, .72)
-  }
+  guestWalkway(c);
   return base;
 }
 function stationSprite(s) {
@@ -577,18 +571,12 @@ function renderWorld(w) {
       }
     }
   }
-  const counts = [0, 0];
+  drawGuests(c, w);
   let balance = 0;
   for (const t of w.orders.rail) {
-    // Count each outstanding half for the help prompt, but draw each guest only once.
+    // Count each outstanding half for the help prompt.
     if (t.drink && !t.gotDrink) balance++;
     if (t.tree && !t.gotTree) balance--;
-    const side = t.tree && !t.gotTree ? 1 : 0, i = counts[side]++;
-    const x = side ? 984 : 24, y = TOP + 234 + i * 30;
-    sprite(c, "guest" + t.guest, x, y, 38);
-    const patience = t.left / t.patience;
-    box(c, x - 11, y + 16, 22 * clamp(patience, .01, 1), 3, 1,
-        patience < .25 ? RED : PINE, null)
   }
   if (w.windWarned) {
     const offset = w.blowing ? 34 : 42;

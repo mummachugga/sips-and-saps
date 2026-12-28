@@ -169,6 +169,8 @@ class World {
     this.events = [];
     this.particles = [];
     this.departures = [];
+    this.guests = [];
+    this.doorOpen = 0;
     this.elapsed = 0;
     this.left = day.time;
     this.coins = 0;

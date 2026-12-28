@@ -316,7 +316,7 @@ for (const [type, [name]] of Object.entries(machineSpecs)) {
       if (usesMilk(s) && p.held?.kind === "jug")
         return s.milk < 3 ? "Refill the " + name.toLowerCase() : "Milk already full";
       if (s.state === "waitingForMilk")
-        return "Bring a milk jug from the nursery";
+        return "Bring a milk jug from " + TREE_SHOP_NAME;
       if (s.state === "ready" && p.held)
         return "Cup ready · Free your hands to take it";
       if (s.state === "ready")

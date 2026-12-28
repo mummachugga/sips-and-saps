@@ -6,7 +6,7 @@ const {test} = require("node:test");
 const vm = require("node:vm");
 
 // Load the browser scripts in their usual order, without starting the render loop.
-const source = ["config", "core", "world", "stations", "orders", "scenes"]
+const source = ["config", "core", "world", "stations", "orders", "guests", "scenes"]
     .map(name => readFileSync(join(__dirname, "../js", name + ".js"), "utf8")).join("\n");
 const {World, DAYS, input, drinkId, tree, drinkCards, treeCards, gameMath} = vm.runInNewContext(
     source + "\n({World, DAYS, input, drinkId, tree, drinkCards, treeCards, gameMath: Math})", {
@@ -120,7 +120,7 @@ function session(storage = {}) {
   `, {
     innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, addEventListener() {},
     matchMedia: () => ({matches: false}),
-    windBanner() {},
+    windBanner() {}, worldEffects() {},
     AudioEngine: {track() {}, play() {}, update() {}},
     localStorage: {getItem: key => storage[key], setItem: (key, value) => storage[key] = value},
     document: {
@@ -254,8 +254,10 @@ test("R freezes the countdown, shift and guest timers and returns to the same wo
   startShift();
   const w = Game.world;
   Game.update(1);
+  const distance = w.guests[0].distance;
   press("KeyR");
   Game.update(10);
+  assert.equal(w.guests[0].distance, distance);
   press("KeyR");
   assert.equal(Game.scene, "countdown");
   assert.ok(Game.age < 1.1);
@@ -270,6 +272,80 @@ test("R freezes the countdown, shift and guest timers and returns to the same wo
   assert.equal(Game.world, w);
   assert.equal(w.elapsed, 0);
   assert.equal(w.orders.rail[0].left, left);
+});
+
+function sceneFrames(game, count) {
+  for (let i = 0; i < count; i++) game.update(1 / 60);
+}
+
+test("Guests share the door, split along the bottom and reach both lines before play", () => {
+  const {Game, startShift} = session();
+  startShift();
+  const w = Game.world;
+  sceneFrames(Game, 16);
+  const [cafe, saps] = w.guests;
+  assert.equal(w.doorOpen, 1);
+  assert.ok(cafe.age > 0 && saps.age < 0);
+  assert.equal(Math.abs(cafe.distance), 0);
+  sceneFrames(Game, 60);
+  assert.equal(w.doorOpen, 0);
+  assert.ok(cafe.distance < 0 && cafe.distance > -480);
+  assert.ok(saps.distance > 0 && saps.distance < 480);
+  sceneFrames(Game, 136);
+  assert.equal(Game.scene, "countdown");
+  assert.ok(cafe.waiting && saps.waiting);
+  assert.ok(cafe.distance < -480 && saps.distance > 480);
+  assert.ok(w.orders.rail.every(t => t.age === 0 && t.left === t.patience));
+});
+
+test("Only visible tickets enter, and guests step forward as the line clears", () => {
+  const {Game, startShift} = session();
+  startShift();
+  Game.go("play");
+  const w = Game.world;
+  w.orders.rail.length = 0;
+  for (let i = 0; i < 7; i++) w.orders.open("drink");
+  const pending = w.orders.pending[0];
+  sceneFrames(Game, 360);
+  assert.equal(w.guests.length, 6);
+  assert.ok(w.guests.every(g => g.waiting && g.ticket !== pending));
+  assert.equal(new Set(w.guests.map(g => g.distance)).size, 6);
+  const [front, second] = w.guests, before = second.distance;
+  front.ticket.left = .01;
+  sceneFrames(Game, 1);
+  assert.ok(!w.guests.includes(front));
+  assert.ok(second.distance < before && second.distance > front.distance);
+  assert.equal(w.guests.at(-1).ticket, pending);
+  assert.equal(Math.abs(w.guests.at(-1).distance), 0);
+  sceneFrames(Game, 20);
+  assert.equal(second.distance, front.distance);
+});
+
+test("A combo walks to the other shop without coming through the door again", () => {
+  const {Game, startShift} = session();
+  startShift();
+  Game.go("play");
+  const w = Game.world, combo = w.orders.open("combo");
+  sceneFrames(Game, 300);
+  const guest = w.guests.find(g => g.ticket === combo), dock = guest.distance;
+  assert.ok(guest.waiting && dock > 480);
+  combo.gotTree = true;
+  sceneFrames(Game, 60);
+  assert.ok(guest.distance < dock && guest.distance > 0);
+  assert.equal(w.doorOpen, 0);
+  sceneFrames(Game, 420);
+  assert.ok(guest.waiting && guest.distance < -480);
+  assert.equal(w.guests.length, 3);
+});
+
+test("Reduce motion puts guests in line immediately and keeps the door closed", () => {
+  const {Game, Save, startShift} = session();
+  Save.data.settings.reduceMotion = true;
+  startShift();
+  Game.update(1 / 60);
+  assert.equal(Game.world.doorOpen, 0);
+  assert.equal(Game.world.guests.length, 2);
+  assert.ok(Game.world.guests.every(g => g.waiting && Math.abs(g.distance) > 480));
 });
 
 // Follow the printed ingredients using the actual counters, including the second
@@ -685,7 +761,7 @@ test("A queued combo keeps both items if a slot opens before it appears", () => 
 });
 
 test("Both elves can complete a combo in one frame, with tips based on its own timer", () => {
-  const w = new World(DAYS[11]), [cafe, nursery] = w.players;
+  const w = new World(DAYS[11]), [cafe, saps] = w.players;
   w.orders.rail = [];
   w.orders.open("combo");
   const combo = w.orders.rail[0];
@@ -693,12 +769,12 @@ test("Both elves can complete a combo in one frame, with tips based on its own t
   w.orders.next = Infinity;
   w.orders.update(67.5 / 4); // Three quarters of the timer remain, earning a 25% tip.
   Object.assign(cafe, {x: 2.5, y: 6.5, fx: -1, held: {kind: "cup", steps: ["eggnog", "cinnamon"]}});
-  Object.assign(nursery, {x: 18.5, y: 6.5, fx: 1, held: tree("green")});
+  Object.assign(saps, {x: 18.5, y: 6.5, fx: 1, held: tree("green")});
   input.pressed.add("KeyF");
   input.pressed.add("KeyK");
   frames(w, 1);
   assert.equal(cafe.held, null);
-  assert.equal(nursery.held, null);
+  assert.equal(saps.held, null);
   assert.equal(w.coins, Math.round(45 * 1.25));
   assert.equal(w.streak, 1);
   assert.equal(w.orders.rail.length, 0);
@@ -813,14 +889,14 @@ test("After three eggnog pours a cup can wait for milk and resume on refill", ()
 });
 
 test("The steamer keeps the espresso while the second elf refills it", () => {
-  const w = new World(DAYS[7]), [cafe, nursery] = w.players;
+  const w = new World(DAYS[7]), [cafe, saps] = w.players;
   const steamer = w.stations.get("7,1");
   steamer.milk = 0;
   cafe.held = {kind: "cup", steps: ["espresso"]};
   assert.equal(tap(w, 7, 2, 0, -1), "Place");
-  nursery.held = {kind: "jug"};
-  assert.ok(steamer.grab(nursery));
-  assert.equal(nursery.held, null);
+  saps.held = {kind: "jug"};
+  assert.ok(steamer.grab(saps));
+  assert.equal(saps.held, null);
   frames(w, 180);
   assert.equal(tap(w, 7, 2, 0, -1), "Take");
   assert.deepEqual(cafe.held.steps, ["espresso", "steamedMilk"]);

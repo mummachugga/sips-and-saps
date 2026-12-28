@@ -265,7 +265,7 @@ scenes.loading = {
       }
     } else {
       sprite(c, "eqpass", 640, 277, 150);
-      label(c, "Stuck? Run through the doorway", 640, 403, 46, CREAM, "center", "bold", serif);
+      label(c, "Stuck? Run through the center arch", 640, 403, 46, CREAM, "center", "bold", serif);
       label(c, "and help your friend!", 640, 467, 43, "#f3ce88", "center", "italic", serif)
     }
     c.restore();
@@ -644,13 +644,13 @@ function cookbookTip(entry, day) {
   if (entry.lastDay)
     return "Plain Hot Cocoa is on the menu through Day " + entry.lastDay + ".";
   if (day.milk && entry.steps.some(step => step === "steamedMilk" || step === "eggnog"))
-    return "After three uses, bring a jug from the nursery to refill the machine.";
+    return `After three uses, bring a jug from ${TREE_SHOP_NAME} to refill the machine.`;
   if (entry.steps.includes("espresso"))
     return "Keep holding your action key until you hear the espresso machine ding.";
   return "Add toppings in the order shown. Tap once for each one.";
 }
 function cookbookSpread(entry, reached) {
-  const locked = entry.day > reached, section = entry.seed ? "Saps · Nursery" : "Sips · Café";
+  const locked = entry.day > reached, section = entry.seed ? "Saps · " + TREE_SHOP_NAME : "Sips · Café";
   const day = DAYS[Math.max(1, reached) - 1];
   let instructions;
   if (locked) {
@@ -807,13 +807,14 @@ scenes.countdown = {
     AudioEngine.play("countdown");
     this.value = 3
   },
-  update() {
+  update(dt) {
     if (edge("KeyR")) {
       returnScene = bookFrom = "countdown";
       pauseAge = Game.age;
       go("book");
       return;
     }
+    updateGuests(Game.world, dt);
     const n = Math.ceil(3 - Game.age);
     if (n < this.value) {
       this.value = n;
@@ -847,6 +848,7 @@ scenes.play = {
     }
     const prev = w.left;
     w.tick(dt);
+    updateGuests(w, dt);
     worldEffects(w, dt);
     if (prev > CLOSING_SOON_SECONDS && w.left <= CLOSING_SOON_SECONDS)
       music(w.day.panicMusic);
@@ -1008,14 +1010,14 @@ function drinkCards(day) {
     <h2>Café · Serve window</h2>
     <p>${directions.join(" ")}</p>
     ${cards.join("")}
-    ${day.milk ? "<p>Steamer and eggnog tap · Refill with a nursery jug after 3 uses. You can leave your cup while you fetch milk.</p>" : ""}
+    ${day.milk ? `<p>Steamer and eggnog tap · After 3 uses, fetch a milk jug from ${TREE_SHOP_NAME}. You can leave your cup in place.</p>` : ""}
   </section>`;
 }
 function treeCards(day) {
   const bins = day.trees.map(color =>
     `<div>${artTag("bin" + color, 44)}${TREES[color].name}${artTag("tree" + color + "0", 44)}</div>`);
   return `<section class="shop-guide">
-    <h2>Nursery · Sleigh dock</h2>
+    <h2>${TREE_SHOP_NAME} · Sleigh dock</h2>
     <p>Take the seed that matches the ticket.</p>
     <div class="seed-bins">${bins.join("")}</div>
     ${guideSteps(treeSteps(day))}
