@@ -29,6 +29,27 @@ function option(text, action, icon = "", disabled = false, sub = "") {
     text, action, icon, disabled, sub
   }
 }
+function registerChoice(slot, choice) {
+  choice.onfocus = choice.onmouseenter = () => {
+    if (!choice.disabled)
+      highlight(menuState.buttons.indexOf(choice))
+  };
+  slot.append(choice);
+  menuState.buttons.push(choice);
+}
+function addCoffeeLink() {
+  const link = document.createElement("a");
+  link.className = "coffee-link";
+  link.href = CREDITS.koFi;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = "Buy me a coffee on Ko-fi (opens in a new tab)";
+  link.setAttribute("aria-label", link.title);
+  link.innerHTML = `<span><canvas class="illustration" width="100" height="100" aria-hidden="true"></canvas>
+    Enjoyed the game?</span> <span>You can <span class="coffee-cta">buy me a coffee on Ko-fi ↗</span></span>`;
+  mug(link.querySelector("canvas").getContext("2d"), ["espresso"]);
+  registerChoice(ui, link);
+}
 function shell(html, options = [], back = null, initial = 0) {
   ui.innerHTML = html;
   menuState.buttons = [];
@@ -72,12 +93,7 @@ function shell(html, options = [], back = null, initial = 0) {
         AudioEngine.play("ui_confirm");
         o.action()
       };
-      b.onfocus = b.onmouseenter = () => {
-        if (!b.disabled)
-          highlight(menuState.buttons.indexOf(b))
-      };
-      slot.append(b);
-      menuState.buttons.push(b);
+      registerChoice(slot, b);
     }
   paintTags();
   highlight(initial, false);
@@ -345,6 +361,7 @@ scenes.menu = {
           <div data-options class="menu-list"></div>
         </div>
       </section>`, [story, musicPlayer, credits]);
+      addCoffeeLink();
       return
     }
     const d = Save.data;
@@ -372,6 +389,7 @@ scenes.menu = {
           option("Sound Settings", () => go("sound"), "♪"),
           musicPlayer, credits
         ], null, previousScene === "story" ? 0 : previousScene === "cookbook" ? 3 : 1);
+    addCoffeeLink();
     if (Save.bad)
       notice("This save could not be read. Choose New Game for a fresh start.", 5500);
     else if (Save.unavailable)
@@ -1209,12 +1227,14 @@ scenes.credits = {
         <img src="${CREDITS.logo}" alt="${CREDITS.studio}">
         <p class="verse">${CREDITS.dedication.join("<br>")}</p>`,
         [option("Main menu", back)], {className: "credits-paper", back});
+      addCoffeeLink();
       return
     }
     const lastCreditY = this.aiCreditY + (this.aiCredits.length - 1) * this.lineSpacing;
     this.testerThanksY = lastCreditY + 106;
     this.logoOffset = this.testerThanksY + 180;
     this.scrollSeconds = (this.startY + this.logoOffset - 102) / this.scrollSpeed;
+    this.finished = false;
     if (previousScene === "finale")
       shell("");
     else
@@ -1231,9 +1251,12 @@ scenes.credits = {
         </div>`, options)
   },
   update() {
-    if (!menuState.buttons.length && Game.age >= this.scrollSeconds)
-      this.showMenuButton(true);
-    else
+    if (!Game.phone && !this.finished && Game.age >= this.scrollSeconds) {
+      this.finished = true;
+      if (!menuState.buttons.length)
+        this.showMenuButton(true);
+      addCoffeeLink();
+    } else
       navigate()
   },
   render() {

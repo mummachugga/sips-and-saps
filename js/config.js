@@ -2,6 +2,7 @@
 const CREDITS = {
   studio: "Rigg-Li Hatchery",
   creator: "MuMMaChuGGa",
+  koFi: "https://ko-fi.com/mummachugga",
   testerThanks: "Thank you to all my friends for testing this game for me!",
   dedication: ["Made for my favorite gooses", "Made with love"],
   logo: "assets/logo.png",
